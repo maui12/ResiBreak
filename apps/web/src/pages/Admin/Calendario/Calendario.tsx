@@ -10,7 +10,9 @@ import {
   huecosInicioMes,
   periodoActual,
 } from '../../../utils/fechas';
+import { obtenerRol } from '../../../utils/sesion';
 import { useCarga } from '../../../utils/useCarga';
+import FeriadosAnio from './FeriadosAnio';
 import './Calendario.css';
 
 function Calendario() {
@@ -25,6 +27,8 @@ function Calendario() {
   const nombreFeriado = new Map(feriados.map((f) => [f.fecha, f.nombre]));
   const dia = mes?.dias.find((d) => d.fecha === seleccionado) ?? null;
   const totalTurnos = mes?.dias.reduce((s, d) => s + d.turnos, 0) ?? 0;
+  const esAdmin = obtenerRol()?.toLowerCase() === 'admin';
+  const [avisoFeriados, setAvisoFeriados] = useState<{ anio: number; texto: string } | null>(null);
 
   return (
     <div className="cal">
@@ -125,6 +129,17 @@ function Calendario() {
                 <p className="cal-detalle-vacio">Selecciona un día para ver su detalle.</p>
               )}
             </aside>
+
+            <FeriadosAnio
+              anio={periodo.anio}
+              feriados={feriados}
+              puedeEditar={esAdmin}
+              avisoOk={avisoFeriados?.anio === periodo.anio ? avisoFeriados.texto : null}
+              onCambio={(texto) => {
+                setAvisoFeriados({ anio: periodo.anio, texto });
+                recargar();
+              }}
+            />
           </div>
         )}
       </EstadoCarga>

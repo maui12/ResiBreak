@@ -222,6 +222,99 @@
   font-size: 0.9rem;
 }
 
+/* ---------- Feriados del año ---------- */
+.cal-feriados {
+  grid-column: 1 / -1;
+}
+
+.cal-feriados-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.cal-feriados-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cal-feriados-lista li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.1rem 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 10px;
+  background: var(--nt-ambar-fondo);
+}
+
+.cal-feriados-fecha {
+  font-size: 0.8rem;
+  color: var(--nt-ambar);
+  text-transform: capitalize;
+}
+
+.cal-feriados-nombre {
+  grid-column: 1;
+  font-weight: 500;
+}
+
+.cal-feriados-lista .cal-boton {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.cal-feriados-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cal-feriados-form input {
+  height: 2.2rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--nt-borde);
+  border-radius: 10px;
+  background: var(--nt-tarjeta);
+  color: var(--nt-texto);
+  font: inherit;
+}
+
+.cal-feriados-form input[type='text'] {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.cal-boton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cal-aviso {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.cal-aviso--ok {
+  background: var(--nt-celeste-fondo);
+  color: var(--nt-celeste);
+}
+
+.cal-aviso--error {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
   .cal-cuerpo {

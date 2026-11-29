@@ -12,6 +12,8 @@ process.env.ADMIN_PASSWORD = 'clave-admin-de-pruebas';
 // Los tests nunca envían correos reales: los guardan en memoria (ver src/correo/envio/memoria.envio.ts).
 process.env.CORREO_PROVEEDOR = 'memoria';
 delete process.env.SMTP_HOST;
+// Los tests controlan qué feriados existen: no se cargan solos al iniciar.
+process.env.FERIADOS_AUTOCARGA = 'false';
 
 // Seguro de vida: los tests borran datos, jamás deben apuntar a la BD real.
 if (!process.env.DB_NAME.endsWith('_test')) {

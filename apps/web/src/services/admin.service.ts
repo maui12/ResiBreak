@@ -6,6 +6,8 @@
  *   GET /becados?anio&mes                       becados activos con su resumen del mes
  *   GET /pedidos?anio&mes                       lista de reparto del mes
  *   GET /calendario?anio&mes                    tipo de cada día y turnos registrados
+ *   GET/POST/DELETE /calendario/feriados        feriados del año            (escribir: solo admin)
+ *   POST /calendario/feriados/cargar?anio       agrega los feriados legales de Chile que falten
  *   GET /informes/hospitales?desde&hasta        turnos, comidas y montos por hospital
  *   GET /notificaciones, /notificaciones/no-leidas; PATCH .../leida, /leer-todas (solo admin)
  *   GET/POST/PATCH/DELETE /turnos-disponibles   tipos de turno              (escribir: solo admin)
@@ -140,6 +142,22 @@ export interface Feriado {
 }
 
 export const obtenerFeriados = (anio: number) => api<Feriado[]>(`/calendario/feriados${consulta({ anio })}`);
+
+/** Para elecciones, feriados regionales u otros que no salen del cálculo legal. */
+export const crearFeriado = (datos: Omit<Feriado, 'id'>) => api<Feriado>('/calendario/feriados', json('POST', datos));
+
+export const eliminarFeriado = (id: number) => api<void>(`/calendario/feriados/${id}`, json('DELETE'));
+
+export interface ResultadoCargaFeriados {
+  anio: number;
+  agregados: number;
+  existentes: number;
+  feriados: Feriado[];
+}
+
+/** Agrega los feriados legales nacionales del año; no toca los que ya existen. */
+export const cargarFeriadosLegales = (anio: number) =>
+  api<ResultadoCargaFeriados>(`/calendario/feriados/cargar${consulta({ anio })}`, json('POST'));
 
 /* --------------------------------- Informes -------------------------------- */
 

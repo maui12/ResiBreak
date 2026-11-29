@@ -67,7 +67,12 @@ export function validarEnv(env: Record<string, unknown>): Record<string, unknown
     errores.push('ADMIN_PASSWORD debe tener al menos 12 caracteres');
   }
 
-  // 8. Correo (ver src/correo/README.md). Sin configurar, la API arranca y solo registra los correos.
+  // 8. Feriados: por defecto se cargan solos los del año actual y el siguiente (ver calendario.service.ts).
+  if (texto('FERIADOS_AUTOCARGA') && !['true', 'false'].includes(texto('FERIADOS_AUTOCARGA'))) {
+    errores.push('FERIADOS_AUTOCARGA debe ser "true" o "false"');
+  }
+
+  // 9. Correo (ver src/correo/README.md). Sin configurar, la API arranca y solo registra los correos.
   errores.push(...validarConfigCorreo(env));
 
   if (errores.length > 0) throw new Error(`Configuración inválida:\n - ${errores.join('\n - ')}`);

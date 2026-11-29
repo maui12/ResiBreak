@@ -138,6 +138,7 @@ describe('Auth (e2e)', () => {
     await http().get('/api/calendario').query({ anio: 2026, mes: 11 }).auth(consulta, { type: 'bearer' }).expect(200);
     await http().post('/api/hospitales').auth(consulta, { type: 'bearer' }).send({ nombre: 'X' }).expect(403);
     await http().post('/api/calendario/feriados').auth(consulta, { type: 'bearer' }).send({}).expect(403);
+    await http().post('/api/calendario/feriados/cargar').query({ anio: 2027 }).auth(consulta, { type: 'bearer' }).expect(403);
     await http().delete('/api/pedidos/1').auth(consulta, { type: 'bearer' }).expect(403);
   });
 

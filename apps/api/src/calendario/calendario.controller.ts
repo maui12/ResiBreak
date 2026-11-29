@@ -27,6 +27,14 @@ export class CalendarioController {
     return this.calendario.crearFeriado(dto);
   }
 
+  /** POST /api/calendario/feriados/cargar?anio=2027 — agrega los feriados legales que falten. */
+  @Roles(Rol.ADMIN)
+  @HttpCode(200)
+  @Post('feriados/cargar')
+  cargarFeriados(@Query() q: FeriadosQueryDto) {
+    return this.calendario.cargarFeriadosLegales(q.anio);
+  }
+
   @Roles(Rol.ADMIN)
   @HttpCode(204)
   @Delete('feriados/:id')
