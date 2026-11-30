@@ -32,17 +32,14 @@ export interface VistaPrevia {
 export interface ResultadoImportacion {
   creados: number;
   sinCorreo: number;
-  correosEnviados: number;
+  /** Correos de bienvenida que la API está enviando en segundo plano. */
+  correosEnProceso: number;
+  /** false => el servidor no tiene configurado el envío de correos (modo consola). */
+  correoConfigurado: boolean;
 }
 
 /** Igual que en la API: se revisa antes de subir para avisar altiro. */
 export const TAMANO_MAXIMO_ARCHIVO = 2 * 1024 * 1024;
-
-/**
- * El correo de bienvenida todavía no se envía. Cuando se implemente, cambiar a true para quitar
- * el aviso de "envío pendiente".
- */
-export const CORREO_BIENVENIDA_HABILITADO = false;
 
 /** Tipos MIME que muestra el selector (además se acepta cualquier archivo con extensión válida). */
 const TIPOS_EXCEL = [

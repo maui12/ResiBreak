@@ -205,4 +205,75 @@ describe('Confirmaciones de entrega (e2e)', () => {
       await http().get('/api/proveedor/pendientes').auth(ana, { type: 'bearer' }).expect(403);
     });
   });
+
+  describe('método de entrega: sin confirmación del residente', () => {
+    const [anio, mes] = hoy.split('-').map(Number);
+    const configurar = (valor: unknown) =>
+      http().put('/api/configuracion').auth(admin, { type: 'bearer' }).send({ requiereConfirmacionResidente: valor });
+
+    beforeAll(async () => {
+      // El proveedor entrega también la cena de Ana: su día queda con 3 de 3 del proveedor y 2 de 3 de Ana.
+      await http().patch(`/api/proveedor/pedidos/${ids.anaCenaHoy}/entregar`).auth(proveedor, { type: 'bearer' }).expect(200);
+    });
+    afterAll(() => configurar(true));
+
+    it('por defecto se exige: el día de Ana sigue parcial porque ella no confirmó una comida', async () => {
+      const res = await http().get('/api/pedidos').query({ anio, mes }).auth(admin, { type: 'bearer' }).expect(200);
+      const anaHoy = res.body.find((p: { becado: string; fecha: string }) => p.becado === 'Ana Pérez' && p.fecha === hoy);
+      expect(anaHoy).toMatchObject({ estadoReparto: 'parcial', confirmaciones: { proveedor: 3, residente: 2 } });
+    });
+
+    it('solo el admin lo cambia, y valida que sea sí/no', async () => {
+      await configurar('no').expect(400);
+      const res = await configurar(false).expect(200);
+      expect(res.body.requiereConfirmacionResidente).toBe(false);
+      // Los campos que no se enviaron vuelven con su valor (antes llegaban vacíos).
+      expect(res.body).toMatchObject({ maxTurnosMes: expect.any(Number), costoAlmuerzo: expect.any(Number) });
+    });
+
+    it('basta la entrega del proveedor para que el día quede repartido', async () => {
+      const res = await http().get('/api/pedidos').query({ anio, mes }).auth(admin, { type: 'bearer' }).expect(200);
+      const deHoy = (nombre: string) =>
+        res.body.find((p: { becado: string; fecha: string }) => p.becado === nombre && p.fecha === hoy);
+      expect(deHoy('Ana Pérez')).toMatchObject({ estadoReparto: 'repartido' });
+      expect(deHoy('Beto Díaz')).toMatchObject({ estadoReparto: 'repartido' });
+    });
+
+    it('panel, informes y totales cuentan como repartido lo entregado por el proveedor', async () => {
+      const panel = await http().get('/api/panel/resumen').query({ anio, mes }).auth(admin, { type: 'bearer' }).expect(200);
+      // Ana: desayuno, almuerzo y cena; Beto: almuerzo. Sin parciales.
+      expect(panel.body).toMatchObject({ requiereConfirmacionResidente: false, comidasRepartidas: 4, comidasParcialmenteRepartidas: 0 });
+
+      const informe = await http().get('/api/informes/hospitales').query({ desde: hoy, hasta: hoy }).auth(admin, { type: 'bearer' }).expect(200);
+      const serena = informe.body.find((h: { hospital: string }) => h.hospital === 'La Serena');
+      expect(serena).toMatchObject({ entregadas: 3, conciliadas: 3, montoConciliado: 4200 + 6500 + 6200, requiereConfirmacionResidente: false });
+
+      const totales = await http()
+        .get('/api/proveedor/totales')
+        .query({ desde: hoy, hasta: hoy })
+        .auth(proveedor, { type: 'bearer' })
+        .expect(200);
+      expect(totales.body.requiereConfirmacionResidente).toBe(false);
+      expect(totales.body.total).toMatchObject({ entregadasProveedor: 4, conciliadas: 4, soloProveedor: 0, soloResidente: 0 });
+      const pendientes = await http().get('/api/proveedor/pendientes').auth(proveedor, { type: 'bearer' }).expect(200);
+      expect(pendientes.body.requiereConfirmacionResidente).toBe(false);
+    });
+
+    it('el residente no ve nada por confirmar y no puede confirmar', async () => {
+      const resumen = await http().get('/api/residente/resumen').auth(ana, { type: 'bearer' }).expect(200);
+      expect(resumen.body.reglas.confirmarRecepcion).toBe(false);
+      const recepciones = await http().get('/api/residente/recepciones').auth(ana, { type: 'bearer' }).expect(200);
+      expect(recepciones.body).toMatchObject({ requiereConfirmacion: false, porConfirmar: [] });
+      await http().patch(`/api/residente/pedidos/${ids.anaAlmuerzoHoy}/recibido`).auth(ana, { type: 'bearer' }).expect(400);
+    });
+
+    it('al volver a activarlo, el día de Ana vuelve a quedar parcial', async () => {
+      await configurar(true).expect(200);
+      const res = await http().get('/api/pedidos').query({ anio, mes }).auth(admin, { type: 'bearer' }).expect(200);
+      const anaHoy = res.body.find((p: { becado: string; fecha: string }) => p.becado === 'Ana Pérez' && p.fecha === hoy);
+      expect(anaHoy.estadoReparto).toBe('parcial');
+      const resumen = await http().get('/api/residente/resumen').auth(ana, { type: 'bearer' }).expect(200);
+      expect(resumen.body.reglas.confirmarRecepcion).toBe(true);
+    });
+  });
 });

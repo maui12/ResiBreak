@@ -1,7 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 
 import { Colors } from '../constants/theme';
-import { RUTA_INICIAL } from '../services/auth.service';
+import { RUTA_CAMBIAR_CLAVE, RUTA_INICIAL } from '../services/auth.service';
 import { obtenerSesion, type Rol } from '../sesion';
 
 /**
@@ -15,6 +15,8 @@ import { obtenerSesion, type Rol } from '../sesion';
 export default function SoloRoles({ roles }: { roles: readonly Rol[] }) {
   const sesion = obtenerSesion();
   if (!sesion) return <Redirect href="/login" />;
+  // Entró con una contraseña temporal: primero debe elegir una propia (el backend tampoco deja seguir).
+  if (sesion.debeCambiarClave) return <Redirect href={RUTA_CAMBIAR_CLAVE} />;
   if (!roles.includes(sesion.rol)) return <Redirect href={RUTA_INICIAL[sesion.rol] ?? '/login'} />;
 
   return (

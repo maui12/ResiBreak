@@ -7,6 +7,7 @@ import { INTERVALO_ACTUALIZACION_MS, etiquetaDia } from '../comun/dias';
 import FilaPedido from '../comun/FilaPedido';
 import {
   NOMBRE_COMIDA,
+  PLURAL_COMIDA,
   TIPOS_COMIDA,
   marcarEntregado,
   obtenerPedidosDelDia,
@@ -17,7 +18,7 @@ import {
 
 /**
  * Inicio del proveedor: cuántas comidas de cada tipo hay que preparar hoy y cada uno de los 7 días
- * siguientes, y el detalle del día elegido agrupado por hospital (el recorrido de reparto).
+ * siguientes, y el detalle del día elegido agrupado por comida (desayunos, almuerzos, onces, cenas).
  */
 function ProximosDias() {
   const [fecha, setFecha] = useState<string | null>(null); // null = hoy
@@ -65,9 +66,16 @@ function ProximosDias() {
     }
   }
 
-  const grupos = new Map<string, PedidoProveedor[]>();
-  for (const p of detalle?.items ?? []) grupos.set(p.becado.hospital, [...(grupos.get(p.becado.hospital) ?? []), p]);
-  const hospitales = [...grupos.keys()].sort((a, b) => a.localeCompare(b, 'es'));
+  // Detalle del día agrupado por comida (desayunos, almuerzos, onces, cenas); dentro, por hospital y nombre.
+  const secciones = TIPOS_COMIDA.map((tipo) => ({
+    tipo,
+    items: (detalle?.items ?? [])
+      .filter((p) => p.tipoComida === tipo)
+      .sort(
+        (a, b) =>
+          a.becado.hospital.localeCompare(b.becado.hospital, 'es') || a.becado.nombre.localeCompare(b.becado.nombre, 'es'),
+      ),
+  })).filter((s) => s.items.length > 0);
   const diaElegido = resumen?.dias.find((d) => d.fecha === fechaVista) ?? null;
 
   return (
@@ -159,22 +167,21 @@ function ProximosDias() {
             </p>
           )}
 
-          {hospitales.length === 0 ? (
+          {secciones.length === 0 ? (
             <div className="proveedor-sin-pedidos">
               <h3>No hay comidas para este día</h3>
               <p>Elige otro día para ver lo que hay que preparar.</p>
             </div>
           ) : (
-            hospitales.map((h) => {
-              const lista = grupos.get(h) ?? [];
-              const entregadas = lista.filter((p) => p.confirmaciones.proveedor).length;
+            secciones.map(({ tipo, items }) => {
+              const entregadas = items.filter((p) => p.confirmaciones.proveedor).length;
               return (
-                <section key={h} className="proveedor-seccion-comida">
+                <section key={tipo} className="proveedor-seccion-comida">
                   <h3>
-                    Hospital {h} · {entregadas} de {lista.length} entregadas
+                    {PLURAL_COMIDA[tipo]} · {entregadas} de {items.length} entregad{items.length === 1 ? 'a' : 'as'}
                   </h3>
                   <div className="proveedor-lista-pedidos">
-                    {lista.map((p) => (
+                    {items.map((p) => (
                       <FilaPedido
                         key={p.id}
                         pedido={p}
@@ -182,6 +189,8 @@ function ProximosDias() {
                         confirmando={confirmando === p.id}
                         deshabilitado={confirmando !== null}
                         onConfirmar={() => void confirmar(p)}
+                        mostrarHospital
+                        mostrarResidente={detalle.requiereConfirmacionResidente}
                       />
                     ))}
                   </div>

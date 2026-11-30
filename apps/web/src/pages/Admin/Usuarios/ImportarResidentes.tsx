@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'r
 import { ApiError } from '../../../utils/api';
 import {
   confirmarResidentes,
-  CORREO_BIENVENIDA_HABILITADO,
   especialidadesNuevas,
   EXTENSIONES_ACEPTADAS,
   obtenerVistaPrevia,
@@ -121,11 +120,19 @@ function ImportarResidentes({ onVolver }: { onVolver: () => void }) {
             {resultado.sinCorreo === 1 ? 'recibirá' : 'recibirán'} el mensaje de bienvenida hasta que se les registre uno.
           </p>
         )}
-        {!CORREO_BIENVENIDA_HABILITADO && (
-          <p className="importar-nota">
-            El envío del correo de bienvenida aún no está habilitado: las cuentas quedaron creadas, pero sin contraseña.
-          </p>
-        )}
+        {resultado.correosEnProceso > 0 &&
+          (resultado.correoConfigurado ? (
+            <p className="importar-nota">
+              Se están enviando {plural(resultado.correosEnProceso, 'correo', 'correos')} de bienvenida con la contraseña
+              temporal (puede tardar unos minutos). Si alguien no lo recibe, puedes reenviarlo desde su ficha en{' '}
+              <strong>Residentes</strong>.
+            </p>
+          ) : (
+            <p className="importar-alerta" role="alert">
+              ⚠ El envío de correos no está configurado en el servidor: los residentes no recibirán la bienvenida.
+              Configúralo y luego reenvía el correo desde la ficha de cada residente.
+            </p>
+          ))}
         <div className="importar-acciones">
           <button type="button" className="boton-secundario" onClick={onVolver}>
             Volver
@@ -145,7 +152,7 @@ function ImportarResidentes({ onVolver }: { onVolver: () => void }) {
         <h2>Agregar residentes nuevos</h2>
         <p className="importar-nota">
           Sube el Excel con los residentes. Se usan las columnas <strong>NOMBRE</strong>, <strong>RUT</strong> y{' '}
-          <strong>ESPECIALIDAD</strong> (y <strong>CORREO</strong>, si viene); las demás se ignoran. Nada se guarda
+          <strong>ESPECIALIDAD</strong> (y <strong>CORREOS PERSONALES</strong> o <strong>CORREO</strong>, si viene); las demás se ignoran. Nada se guarda
           hasta que confirmes.
         </p>
         <label
@@ -205,7 +212,7 @@ function ImportarResidentes({ onVolver }: { onVolver: () => void }) {
 
         {!vista.tieneColumnaCorreo ? (
           <p className="importar-alerta" role="alert">
-            ⚠ El archivo no trae la columna CORREO: los residentes se ingresarán sin correo y no recibirán el mensaje de
+            ⚠ El archivo no trae una columna de correo (CORREOS PERSONALES o CORREO): los residentes se ingresarán sin correo y no recibirán el mensaje de
             bienvenida.
           </p>
         ) : (
@@ -372,17 +379,14 @@ function ImportarResidentes({ onVolver }: { onVolver: () => void }) {
               Se agregarán {plural(residentes.length, 'residente nuevo', 'residentes nuevos')}
               {nuevasEspecialidades.length > 0 &&
                 ` y ${plural(nuevasEspecialidades.length, 'especialidad nueva', 'especialidades nuevas')}`}
-              . Se enviará un correo a la dirección de cada residente con el mensaje de bienvenida y su clave temporal de
-              primer ingreso.
+              . Se enviará un correo a la dirección de cada residente con el mensaje de bienvenida y su contraseña
+              temporal de primer ingreso (vence en 7 días).
             </p>
             {sinCorreo > 0 && (
               <p className="importar-alerta">
                 ⚠ {plural(sinCorreo, 'residente no tiene', 'residentes no tienen')} correo y no{' '}
                 {sinCorreo === 1 ? 'recibirá' : 'recibirán'} el mensaje.
               </p>
-            )}
-            {!CORREO_BIENVENIDA_HABILITADO && (
-              <p className="importar-nota">Por ahora el envío de correos no está habilitado.</p>
             )}
             <div className="importar-acciones">
               <button type="button" className="boton-secundario" onClick={() => setDialogo(null)}>

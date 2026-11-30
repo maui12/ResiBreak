@@ -45,6 +45,8 @@ export default function InformesAdminScreen() {
     }, [periodo, intento]),
   );
 
+  /** Método de entrega: sin confirmación del residente no se muestra la columna "Ambos". */
+  const conResidente = filas?.[0]?.requiereConfirmacionResidente ?? true;
   const conPedidos = (filas ?? []).filter((h) => h.comidas > 0 || h.turnos > 0);
   const sinPedidos = (filas ?? []).filter((h) => h.comidas === 0 && h.turnos === 0);
   const total = (filas ?? []).reduce(
@@ -73,11 +75,15 @@ export default function InformesAdminScreen() {
                 <Kpi etiqueta="Monto pedido" valor={formatoPesos(total.monto)} />
               </View>
               <View style={[styles.tarjeta, styles.tarjetaConciliado]}>
-                <Text style={styles.conciliadoEtiqueta}>Entregado y confirmado por ambos</Text>
+                <Text style={styles.conciliadoEtiqueta}>
+                  {conResidente ? 'Entregado y confirmado por ambos' : 'Entregado por el proveedor'}
+                </Text>
                 <Text style={styles.conciliadoValor}>{formatoPesos(total.montoConciliado)}</Text>
                 <Text style={styles.nota}>
-                  {formatoNumero(total.conciliadas)} de {formatoNumero(total.comidas)} comidas con la confirmación del
-                  proveedor y del residente.
+                  {formatoNumero(total.conciliadas)} de {formatoNumero(total.comidas)} comidas{' '}
+                  {conResidente
+                    ? 'con la confirmación del proveedor y del residente.'
+                    : 'marcadas como entregadas (método de entrega: solo proveedor).'}
                 </Text>
               </View>
 
@@ -102,7 +108,7 @@ export default function InformesAdminScreen() {
                       <Text style={[styles.celda, styles.rubro, styles.cabeceraTexto]}>Comida</Text>
                       <Text style={[styles.celda, styles.cabeceraTexto]}>Pedidas</Text>
                       <Text style={[styles.celda, styles.cabeceraTexto]}>Entreg.</Text>
-                      <Text style={[styles.celda, styles.cabeceraTexto]}>Ambos</Text>
+                      {conResidente && <Text style={[styles.celda, styles.cabeceraTexto]}>Ambos</Text>}
                       <Text style={[styles.celda, styles.monto, styles.cabeceraTexto]}>Monto</Text>
                     </View>
                     {h.porTipo
@@ -117,7 +123,7 @@ export default function InformesAdminScreen() {
                           <Text style={[styles.celda, styles.rubro]}>{NOMBRE_COMIDA[t.tipoComida]}</Text>
                           <Text style={styles.celda}>{formatoNumero(t.programadas)}</Text>
                           <Text style={styles.celda}>{formatoNumero(t.entregadasProveedor)}</Text>
-                          <Text style={styles.celda}>{formatoNumero(t.conciliadas)}</Text>
+                          {conResidente && <Text style={styles.celda}>{formatoNumero(t.conciliadas)}</Text>}
                           <Text style={[styles.celda, styles.monto]}>{formatoPesos(t.montoProgramado)}</Text>
                         </View>
                       ))}
@@ -125,13 +131,14 @@ export default function InformesAdminScreen() {
                       <Text style={[styles.celda, styles.rubro, styles.negrita]}>Total</Text>
                       <Text style={[styles.celda, styles.negrita]}>{formatoNumero(h.comidas)}</Text>
                       <Text style={[styles.celda, styles.negrita]}>{formatoNumero(h.entregadas)}</Text>
-                      <Text style={[styles.celda, styles.negrita]}>{formatoNumero(h.conciliadas)}</Text>
+                      {conResidente && <Text style={[styles.celda, styles.negrita]}>{formatoNumero(h.conciliadas)}</Text>}
                       <Text style={[styles.celda, styles.monto, styles.negrita]}>{formatoPesos(h.monto)}</Text>
                     </View>
                   </View>
                   <Text style={styles.nota}>
-                    Confirmado por ambos: {formatoPesos(h.montoConciliado)} · Confirmadas por residentes:{' '}
-                    {formatoNumero(h.recibidas)}
+                    {conResidente
+                      ? `Confirmado por ambos: ${formatoPesos(h.montoConciliado)} · Confirmadas por residentes: ${formatoNumero(h.recibidas)}`
+                      : `Entregado por el proveedor: ${formatoPesos(h.montoConciliado)}`}
                   </Text>
                 </View>
               ))}

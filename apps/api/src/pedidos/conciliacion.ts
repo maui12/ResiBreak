@@ -18,11 +18,14 @@ export interface TotalComida {
   entregadasProveedor: number;
   /** Confirmadas por el residente en su cuenta. */
   confirmadasResidente: number;
-  /** Con las dos confirmaciones: proveedor y residente. Es lo que se considera entregado sin dudas. */
+  /**
+   * Repartidas: con las dos confirmaciones (proveedor y residente). Si la configuración no exige la
+   * confirmación del residente, basta la del proveedor (= entregadasProveedor).
+   */
   conciliadas: number;
-  /** El proveedor la marcó, pero el residente aún no la confirma. */
+  /** El proveedor la marcó, pero el residente aún no la confirma (0 si no se exige al residente). */
   soloProveedor: number;
-  /** El residente la confirmó, pero el proveedor no la marcó. */
+  /** El residente la confirmó, pero el proveedor no la marcó (0 si no se exige al residente). */
   soloResidente: number;
   montoProgramado: number;
   montoEntregadoProveedor: number;
@@ -32,6 +35,8 @@ export interface TotalComida {
 export interface Conciliacion {
   desde: string;
   hasta: string;
+  /** Método de entrega vigente (configuración): si se exige la confirmación del residente. */
+  requiereConfirmacionResidente: boolean;
   porTipo: TotalComida[];
   total: Omit<TotalComida, 'tipoComida'>;
 }
@@ -48,17 +53,24 @@ const CAMPOS = [
   'montoConciliado',
 ] as const;
 
+/**
+ * Condición SQL de "repartida" según el método de entrega. `param` es el parámetro booleano con
+ * requiereConfirmacionResidente: si es false, basta la marca del proveedor.
+ */
+export const sqlRepartida = (param: string) =>
+  `(p.estado = 'entregado' AND (NOT ${param}::boolean OR p."recibidoEn" IS NOT NULL))`;
+
 const SQL = `
   SELECT p."tipoComida" AS "tipoComida",
          COUNT(*)                                                                   AS "programadas",
          COUNT(*) FILTER (WHERE p.estado = 'entregado')                             AS "entregadasProveedor",
          COUNT(*) FILTER (WHERE p."recibidoEn" IS NOT NULL)                         AS "confirmadasResidente",
-         COUNT(*) FILTER (WHERE p.estado = 'entregado' AND p."recibidoEn" IS NOT NULL) AS "conciliadas",
-         COUNT(*) FILTER (WHERE p.estado = 'entregado' AND p."recibidoEn" IS NULL)  AS "soloProveedor",
-         COUNT(*) FILTER (WHERE p.estado = 'pendiente' AND p."recibidoEn" IS NOT NULL) AS "soloResidente",
+         COUNT(*) FILTER (WHERE ${sqlRepartida('$4')})                              AS "conciliadas",
+         COUNT(*) FILTER (WHERE $4::boolean AND p.estado = 'entregado' AND p."recibidoEn" IS NULL) AS "soloProveedor",
+         COUNT(*) FILTER (WHERE $4::boolean AND p.estado = 'pendiente' AND p."recibidoEn" IS NOT NULL) AS "soloResidente",
          COALESCE(SUM(p."valorUnitario"), 0)                                        AS "montoProgramado",
          COALESCE(SUM(p."valorUnitario") FILTER (WHERE p.estado = 'entregado'), 0)  AS "montoEntregadoProveedor",
-         COALESCE(SUM(p."valorUnitario") FILTER (WHERE p.estado = 'entregado' AND p."recibidoEn" IS NOT NULL), 0) AS "montoConciliado"
+         COALESCE(SUM(p."valorUnitario") FILTER (WHERE ${sqlRepartida('$4')}), 0)   AS "montoConciliado"
   FROM pedidos p
   WHERE p.estado <> 'cancelado'
     AND p.fecha >= $1 AND p.fecha <= $2
@@ -73,17 +85,27 @@ export type TotalComidaSinMontos = Omit<TotalComida, Monto>;
 export function sinMontos(c: Conciliacion) {
   const quitar = <T extends Partial<TotalComida>>(t: T) =>
     Object.fromEntries(Object.entries(t).filter(([k]) => !(MONTOS as readonly string[]).includes(k))) as Omit<T, Monto>;
-  return { desde: c.desde, hasta: c.hasta, porTipo: c.porTipo.map(quitar), total: quitar(c.total) };
+  return {
+    desde: c.desde,
+    hasta: c.hasta,
+    requiereConfirmacionResidente: c.requiereConfirmacionResidente,
+    porTipo: c.porTipo.map(quitar),
+    total: quitar(c.total),
+  };
 }
 
-/** Totales por tipo de comida entre dos fechas (incluidas). Con `becadoId`, solo los de ese residente. */
+/**
+ * Totales por tipo de comida entre dos fechas (incluidas). Con `becadoId`, solo los de ese residente.
+ * `requiereConfirmacionResidente` es el método de entrega de la configuración.
+ */
 export async function conciliar(
   pedidos: Repository<Pedido>,
   desde: string,
   hasta: string,
+  requiereConfirmacionResidente: boolean,
   becadoId: number | null = null,
 ): Promise<Conciliacion> {
-  const filas = (await pedidos.query(SQL, [desde, hasta, becadoId])) as Record<string, string>[];
+  const filas = (await pedidos.query(SQL, [desde, hasta, becadoId, requiereConfirmacionResidente])) as Record<string, string>[];
   const porTipo: TotalComida[] = TIPOS_COMIDA.map((tipoComida) => {
     const fila = filas.find((f) => f.tipoComida === tipoComida);
     const total = { tipoComida } as TotalComida;
@@ -91,5 +113,5 @@ export async function conciliar(
     return total;
   });
   const total = Object.fromEntries(CAMPOS.map((c) => [c, porTipo.reduce((s, t) => s + t[c], 0)])) as Conciliacion['total'];
-  return { desde, hasta, porTipo, total };
+  return { desde, hasta, requiereConfirmacionResidente, porTipo, total };
 }

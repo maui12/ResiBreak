@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Animated,
   Modal,
@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { router, usePathname, type Href } from 'expo-router';
 import { Colors, Radios, Spacing } from '@/constants/theme';
-import { MENU_ADMIN, type MenuSidebar } from '@/constants/menus';
+import { MENU_ADMIN, RUTA_CONFIRMAR_RECEPCION, type MenuSidebar } from '@/constants/menus';
+import { confirmacionRecepcionHabilitada } from '@/services/becados.service';
 import { reiniciarNotificaciones } from '@/hooks/use-notificaciones';
 import { cerrarSesion, obtenerSesion } from '@/sesion';
 
@@ -24,7 +25,8 @@ type SidebarProps = {
 
 export default function Sidebar({ visible, onClose, menu = MENU_ADMIN }: SidebarProps) {
   const pathname = usePathname();
-  const translateX = useRef(new Animated.Value(-320)).current;
+  // useState con inicializador: el valor animado se crea una sola vez y no se lee una ref durante el render.
+  const [translateX] = useState(() => new Animated.Value(-320));
 
   useEffect(() => {
     if (visible) {
@@ -113,6 +115,8 @@ export default function Sidebar({ visible, onClose, menu = MENU_ADMIN }: Sidebar
               <View style={styles.lista}>
                 {menu.opciones
                   .filter((opcion) => !opcion.roles || opcion.roles.includes(obtenerSesion()?.rol ?? 'residente'))
+                  // Método de entrega "solo proveedor": no se pide al residente confirmar la recepción.
+                  .filter((opcion) => opcion.ruta !== RUTA_CONFIRMAR_RECEPCION || confirmacionRecepcionHabilitada())
                   .map((opcion) => {
                   const activa = esActiva(opcion.ruta);
 
@@ -167,13 +171,23 @@ export default function Sidebar({ visible, onClose, menu = MENU_ADMIN }: Sidebar
             <View style={styles.pie}>
               <View style={styles.puntoEstado} />
               <Text style={styles.pieTexto}>Sistema de gestión</Text>
-              <Pressable
-                onPress={salir}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.salir, pressed && styles.opcionPresionada]}
-              >
-                <Text style={styles.salirTexto}>Cerrar sesión</Text>
-              </Pressable>
+              <View style={styles.pieBotones}>
+                <Pressable
+                  // "Mi cuenta" vive dentro de la sección del rol (/admin, /becado o /proveedor).
+                  onPress={() => navegar(`/${pathname.split('/')[1]}/miCuenta`)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.salir, styles.cambiarClave, pressed && styles.opcionPresionada]}
+                >
+                  <Text style={[styles.salirTexto, styles.cambiarClaveTexto]}>Mi cuenta</Text>
+                </Pressable>
+                <Pressable
+                  onPress={salir}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.salir, pressed && styles.opcionPresionada]}
+                >
+                  <Text style={styles.salirTexto}>Cerrar sesión</Text>
+                </Pressable>
+              </View>
             </View>
           </SafeAreaView>
         </Animated.View>
@@ -332,8 +346,22 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.border,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
+  },
+  /* Segunda línea del pie: "Cambiar contraseña" y "Cerrar sesión". */
+  pieBotones: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  cambiarClave: {
+    borderColor: Colors.ucnBlue,
+  },
+  cambiarClaveTexto: {
+    color: Colors.ucnBlue,
   },
   puntoEstado: {
     width: 8,
@@ -347,7 +375,9 @@ const styles = StyleSheet.create({
     color: Colors.ucnBlue,
   },
   salir: {
-    paddingHorizontal: 12,
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: Radios.sm,
     borderWidth: 1,
@@ -357,5 +387,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: Colors.ucnOrange,
+    textAlign: 'center',
   },
 });

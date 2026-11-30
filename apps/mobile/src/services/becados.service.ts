@@ -81,7 +81,16 @@ export interface ReglasAgendamiento {
   /** Primer día permitido según el servidor (hora de Chile) en el momento de la consulta. */
   primerDiaPermitido: string;
   horaLimite: string;
+  /** Método de entrega: false => no se pide confirmar la recepción (se oculta "Confirmar recepción"). */
+  confirmarRecepcion: boolean;
 }
+
+/**
+ * Último valor conocido de "se pide confirmar la recepción" (lo usa el menú lateral para ocultar la
+ * opción). Se actualiza cada vez que llegan el resumen o las recepciones del residente.
+ */
+let confirmacionHabilitada = true;
+export const confirmacionRecepcionHabilitada = () => confirmacionHabilitada;
 
 export interface ComidaPedida {
   id: number;
@@ -177,6 +186,7 @@ export async function obtenerDatosResidente(): Promise<DatosResidente> {
     peticion<Hospital[]>('/hospitales'),
     peticion<TurnoDisponible[]>('/residente/turnos-disponibles'),
   ]);
+  confirmacionHabilitada = resumen.reglas.confirmarRecepcion !== false;
 
   return {
     hoy: resumen.hoy,
@@ -261,6 +271,8 @@ export interface TotalComidaResidente {
 
 export interface Recepciones {
   hoy: string;
+  /** false => la administración no pide confirmar la recepción (la lista viene vacía). */
+  requiereConfirmacion: boolean;
   /** Hasta cuántos días después se puede confirmar una comida. */
   diasParaConfirmar: number;
   /** Comidas de hoy y de los últimos días que aún no confirmas. */
@@ -270,8 +282,10 @@ export interface Recepciones {
 }
 
 /** GET /residente/recepciones?anio&mes: lo que tienes por confirmar y tus totales del mes. */
-export function obtenerRecepciones(anio?: number, mes?: number): Promise<Recepciones> {
-  return peticion<Recepciones>('/residente/recepciones', { consulta: { anio, mes } });
+export async function obtenerRecepciones(anio?: number, mes?: number): Promise<Recepciones> {
+  const r = await peticion<Recepciones>('/residente/recepciones', { consulta: { anio, mes } });
+  confirmacionHabilitada = r.requiereConfirmacion !== false;
+  return r;
 }
 
 /** PATCH /residente/pedidos/:id/recibido: confirmas que recibiste esa comida. */

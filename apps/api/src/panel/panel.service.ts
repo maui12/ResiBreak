@@ -62,15 +62,17 @@ export class PanelService {
         .getRawMany<{ especialidad: string; cantidad: string }>(),
       this.pedidosService.contabilidad(q),
       // rangoMes entrega `hasta` exclusivo (1° del mes siguiente); conciliar usa fechas incluidas.
-      conciliar(this.pedidos, desde, sumarDias(hasta, -1)),
+      conciliar(this.pedidos, desde, sumarDias(hasta, -1), config.requiereConfirmacionResidente),
     ]);
 
     return {
       gastoMes: Number(gasto?.total ?? 0),
       comidasProgramadas,
-      /** Con las dos confirmaciones: proveedor y residente. */
+      /** Método de entrega: si se exige la confirmación del residente para considerar una comida repartida. */
+      requiereConfirmacionResidente: config.requiereConfirmacionResidente,
+      /** Repartidas: con las dos confirmaciones, o solo la del proveedor si no se exige la del residente. */
       comidasRepartidas: conciliacion.total.conciliadas,
-      /** Confirmadas solo por una de las partes. */
+      /** Confirmadas solo por una de las partes (siempre 0 si no se exige la del residente). */
       comidasParcialmenteRepartidas: conciliacion.total.soloProveedor + conciliacion.total.soloResidente,
       becadosActivos,
       becadosSobreLimite: sobreLimite.length,

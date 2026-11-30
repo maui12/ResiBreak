@@ -25,7 +25,12 @@ function AppLayout({ menu }: { menu: Menu }) {
   const avisos = useNotificaciones(!!menu.conAvisos);
 
   const opciones = menu.opciones.filter((o) => !o.roles || (rol !== null && o.roles.includes(rol)));
-  const actual = opciones.find((o) => pathname === o.ruta || pathname.startsWith(`${o.ruta}/`)) ?? null;
+  // "Mi cuenta" vive dentro de la sección del rol (/admin, /proveedor o /residente), con este mismo menú.
+  const rutaMiCuenta = `/${pathname.split('/')[1]}/mi-cuenta`;
+  const enMiCuenta = pathname === rutaMiCuenta;
+  const actual = enMiCuenta
+    ? { titulo: 'Mi cuenta', descripcion: 'Tus datos, tu correo y tu contraseña' }
+    : (opciones.find((o) => pathname === o.ruta || pathname.startsWith(`${o.ruta}/`)) ?? null);
   const textoAvisos = avisos.noLeidas > 99 ? '99+' : String(avisos.noLeidas);
 
   const cerrarEnMovil = () => {
@@ -81,6 +86,9 @@ function AppLayout({ menu }: { menu: Menu }) {
         <div className="app-menu-pie">
           <span className="app-punto-estado" aria-hidden="true" />
           <span>Sistema de gestión</span>
+          <Link to={rutaMiCuenta} className="app-salir app-cambiar-clave" onClick={cerrarEnMovil}>
+            Mi cuenta
+          </Link>
           <button type="button" className="app-salir" onClick={salir}>
             Cerrar sesión
           </button>

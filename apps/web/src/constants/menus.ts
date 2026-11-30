@@ -34,6 +34,9 @@ export const MENU_ADMIN: Menu = {
   ],
 };
 
+/** Se oculta si la configuración no exige que el residente confirme (ver ResidenteLayout). */
+export const RUTA_CONFIRMAR_RECEPCION = '/residente/confirmar';
+
 export const MENU_RESIDENTE: Menu = {
   marca: 'ResiBreak',
   submarca: 'Portal del residente',
@@ -42,7 +45,7 @@ export const MENU_RESIDENTE: Menu = {
     { titulo: 'Agendar pedidos', descripcion: 'Hospital, turno y fecha', icono: '▦', ruta: '/residente/agendar' },
     { titulo: 'Cambiar un pedido', descripcion: 'Hospital, turno o fecha', icono: '⇄', ruta: '/residente/cambiar' },
     { titulo: 'Cancelar un pedido', descripcion: 'Dentro del plazo configurado', icono: '✕', ruta: '/residente/cancelar' },
-    { titulo: 'Confirmar recepción', descripcion: 'Avisa que recibiste tus comidas', icono: '✓', ruta: '/residente/confirmar' },
+    { titulo: 'Confirmar recepción', descripcion: 'Avisa que recibiste tus comidas', icono: '✓', ruta: RUTA_CONFIRMAR_RECEPCION },
   ],
 };
 

@@ -3,23 +3,28 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TIPOS_COMIDA, type TipoComida } from '../common/comidas.js';
 import { diferenciaDias } from '../common/fecha-chile.js';
+import { ConfiguracionService } from '../configuracion/configuracion.service.js';
 import { Hospital } from '../hospitales/hospital.entity.js';
+import { sqlRepartida } from '../pedidos/conciliacion.js';
 import { Pedido } from '../pedidos/pedido.entity.js';
 import { Turno } from '../turnos/turno.entity.js';
 import type { InformeQueryDto } from './dto/informe-query.dto.js';
 
 const MAX_DIAS = 366;
 
-/** Por hospital y tipo de comida, con las confirmaciones del proveedor y del residente. */
+/**
+ * Por hospital y tipo de comida, con las confirmaciones del proveedor y del residente.
+ * "conciliadas" sigue el método de entrega ($3 = requiereConfirmacionResidente).
+ */
 const SQL_POR_TIPO = `
   SELECT p."hospitalId" AS "hospitalId",
          p."tipoComida" AS "tipoComida",
          COUNT(*)                                                                   AS "programadas",
          COUNT(*) FILTER (WHERE p.estado = 'entregado')                             AS "entregadasProveedor",
          COUNT(*) FILTER (WHERE p."recibidoEn" IS NOT NULL)                         AS "confirmadasResidente",
-         COUNT(*) FILTER (WHERE p.estado = 'entregado' AND p."recibidoEn" IS NOT NULL) AS "conciliadas",
+         COUNT(*) FILTER (WHERE ${sqlRepartida('$3')})                              AS "conciliadas",
          COALESCE(SUM(p."valorUnitario"), 0)                                        AS "montoProgramado",
-         COALESCE(SUM(p."valorUnitario") FILTER (WHERE p.estado = 'entregado' AND p."recibidoEn" IS NOT NULL), 0) AS "montoConciliado"
+         COALESCE(SUM(p."valorUnitario") FILTER (WHERE ${sqlRepartida('$3')}), 0)   AS "montoConciliado"
   FROM pedidos p
   WHERE p.estado <> 'cancelado' AND p.fecha >= $1 AND p.fecha <= $2
   GROUP BY p."hospitalId", p."tipoComida"`;
@@ -41,6 +46,7 @@ export class InformesService {
     @InjectRepository(Hospital) private readonly hospitales: Repository<Hospital>,
     @InjectRepository(Turno) private readonly turnos: Repository<Turno>,
     @InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>,
+    private readonly configuracion: ConfiguracionService,
   ) {}
 
   /**
@@ -55,6 +61,7 @@ export class InformesService {
     if (dias > MAX_DIAS) throw new BadRequestException(`El rango no puede superar ${MAX_DIAS} días`);
 
     const params = { desde: q.desde, hasta: q.hasta, cancelado: 'cancelado' };
+    const { requiereConfirmacionResidente } = await this.configuracion.obtener();
     const [hospitales, filasTurnos, filasPedidos] = await Promise.all([
       this.hospitales.find({ order: { nombre: 'ASC' } }),
       this.turnos
@@ -66,7 +73,9 @@ export class InformesService {
         .groupBy('p.hospitalId')
         .getRawMany<{ hospitalId: number; turnos: string }>(),
       // El hospital es el de entrega de cada pedido: los becados no tienen hospital fijo.
-      this.pedidos.query(SQL_POR_TIPO, [q.desde, q.hasta]) as Promise<Record<string, string>[]>,
+      this.pedidos.query(SQL_POR_TIPO, [q.desde, q.hasta, requiereConfirmacionResidente]) as Promise<
+        Record<string, string>[]
+      >,
     ]);
 
     return hospitales.map((h) => {
@@ -87,8 +96,9 @@ export class InformesService {
         entregadas: suma('entregadasProveedor'),
         /** Confirmadas por el residente. */
         recibidas: suma('confirmadasResidente'),
-        /** Con las dos confirmaciones. */
+        /** Repartidas según el método de entrega (con las dos confirmaciones, o solo la del proveedor). */
         conciliadas: suma('conciliadas'),
+        requiereConfirmacionResidente,
         montoConciliado: suma('montoConciliado'),
         porTipo,
       };

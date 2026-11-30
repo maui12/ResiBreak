@@ -29,6 +29,9 @@ export interface VistaPrevia {
 export interface ResultadoImportacion {
   creados: number;
   sinCorreo: number;
-  correosEnviados: number;
+  /** Correos de bienvenida que la API está enviando en segundo plano. */
+  correosEnProceso: number;
+  /** false => el servidor no tiene configurado el envío de correos (modo consola). */
+  correoConfigurado: boolean;
   residentes: { becadoId: number; rut: string; nombre: string; especialidad: string; correo: string | null }[];
 }

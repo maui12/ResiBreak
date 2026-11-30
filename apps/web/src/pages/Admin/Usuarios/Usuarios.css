@@ -73,6 +73,30 @@
   font-weight: 600;
 }
 
+/* Zona de peligro (eliminar cuenta): borde y fondo rojos. */
+.usuarios-card--peligro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-color: var(--nt-rojo);
+  background: rgba(228, 29, 59, 0.1);
+}
+
+.usuarios-card--peligro h2 {
+  margin: 0;
+  color: #ff8a9a;
+}
+
+.usuarios-card--peligro p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.boton-peligro:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .usuarios-tabla {
   width: 100%;
   border-collapse: collapse;

@@ -55,7 +55,7 @@ que se registró entre medio, un correo repetido o un dato mal formado se rechaz
 | `NOMBRE`       | Sí          | Nombre completo. Se quitan los espacios de más; se respetan mayúsculas y tildes. Máx. 120 caracteres. |
 | `RUT`          | Sí          | Acepta `12.345.678-5`, `12345678-5` o `123456785`. Se normaliza a `12345678-5` y se valida el dígito verificador. |
 | `ESPECIALIDAD` | Sí          | Se compara sin distinguir mayúsculas ni tildes con las existentes (ver §4). Máx. 100 caracteres. |
-| `CORREO`       | **No**      | Si viene, se guarda en minúsculas. También se reconocen `CORREO ELECTRÓNICO`, `EMAIL`, `E-MAIL` y `MAIL`. |
+| `CORREOS PERSONALES` | **No** | El correo del residente; así viene en el Excel de la institución. Si viene, se guarda en minúsculas. También se reconocen `CORREO PERSONAL`, `CORREO`, `CORREOS`, `CORREO ELECTRÓNICO`, `EMAIL`, `E-MAIL` y `MAIL`. Si hay más de una, se usa la primera de izquierda a derecha. |
 
 - **Las demás columnas se ignoran** (N°, año, tutor, observaciones…).
 - Los encabezados se buscan **en las primeras 10 filas** de cada hoja, así que puede haber títulos
@@ -68,12 +68,13 @@ Hay un archivo de ejemplo con datos ficticios en [`ejemplo-residentes.xlsx`](./e
 Trae casos de prueba: un título arriba, columnas extra, un residente sin correo, un correo inválido,
 un RUT con dígito verificador malo y un RUT repetido.
 
-### La columna CORREO todavía no está confirmada
+### Archivos con y sin correo
 
-Todo funciona **con o sin** la columna:
+El Excel de la institución trae el correo en la columna `CORREOS PERSONALES`, pero todo funciona **con o
+sin** columna de correo:
 
-- **Si no viene:** la revisión muestra *"⚠ El archivo no trae la columna CORREO: los residentes se
-  ingresarán sin correo y no recibirán el mensaje de bienvenida"*.
+- **Si no viene:** la revisión muestra *"⚠ El archivo no trae una columna de correo (CORREOS PERSONALES
+  o CORREO): los residentes se ingresarán sin correo y no recibirán el mensaje de bienvenida"*.
 - **Si viene pero hay residentes sin correo:** se muestra cuántos son, cada uno aparece marcado con
   *"⚠ Sin correo"*, y el aviso de confirmación y el resultado final lo repiten.
 - **Correo inválido o repetido en el mismo archivo:** **no bloquea la fila**. El residente se carga
@@ -124,18 +125,18 @@ En **una sola transacción** (si algo falla, no se crea nada):
 2. Una **cuenta** en `usuarios` por residente:
    - `rut` igual al de la ficha, `rol = residente` y `becadoId` = la ficha;
    - `email` = el correo, o `null`;
-   - `passwordHash = '!pendiente'` (`CLAVE_PENDIENTE`): la cuenta **todavía no tiene contraseña** y
-     no puede iniciar sesión;
-   - `debeCambiarClave = true`, para obligar a cambiar la clave temporal en el primer ingreso.
+   - `passwordHash = '!pendiente'` (`CLAVE_PENDIENTE`): la cuenta **todavía no tiene contraseña
+     propia**;
+   - `debeCambiarClave = true`, para obligar a elegir una en el primer ingreso.
 
-La respuesta es `{ creados, sinCorreo, correosEnviados: 0, residentes: [...] }`.
+Después del commit, a cada residente **con correo** se le envía la bienvenida con una **contraseña
+temporal** (7 días, un solo uso), en **segundo plano** y de a uno: con muchos residentes el envío
+tarda minutos y no hace esperar al admin. Un envío fallido no deshace nada: queda en el log y el
+admin puede reenviarlo desde *Editar usuario*. Los que quedan **sin correo** no reciben nada: el
+admin les agrega el correo y reenvía la bienvenida, o les asigna una contraseña.
 
-> **¿Por qué sin contraseña y no con una clave temporal desde ya?** Porque la clave temporal debe
-> llegar por correo, y eso aún no está implementado. Generar claves que nadie recibe no sirve, y
-> mostrarlas en pantalla obligaría a repartirlas a mano. Mientras tanto, el admin puede asignar una
-> contraseña con `PATCH /api/usuarios/:id { "password": "..." }`. Además, el login trata
-> `!pendiente` como "nunca coincide" y responde en el mismo tiempo que con una clave incorrecta
-> (ver `auth.service.ts`).
+La respuesta es `{ creados, sinCorreo, correosEnProceso, correoConfigurado, residentes: [...] }`.
+Detalle del flujo de contraseñas en [`src/correo/README.md`](../correo/README.md#flujo-de-contraseñas-bienvenida-y-recuperación).
 
 ---
 
@@ -180,7 +181,7 @@ Las dos rutas son **solo para el admin**: sin token responden 401 y con otro rol
 - JSON `{ "residentes": [{ "rut", "nombre", "especialidad", "correo"? }] }`, entre 1 y 500
   residentes. Límite de 10 llamadas por minuto.
 - Se rechazan los campos extra, como `fila`: el cliente manda solo esos cuatro.
-- Responde `201` con `{ creados, sinCorreo, correosEnviados, residentes }`.
+- Responde `201` con `{ creados, sinCorreo, correosEnProceso, correoConfigurado, residentes }`.
 - `400` si hay datos inválidos o un RUT o correo repetido dentro de la lista.
 - `409` si algún RUT ya está registrado o algún correo ya lo usa otra cuenta. En ese caso no se
   crea ninguno y hay que volver a cargar el archivo.
@@ -303,29 +304,17 @@ arrancar. En producción (`DB_MIGRAR=true`) las crea la migración `CorreoUsuari
   **Aceptar** y **Cancelar**.
 - Creación de fichas y cuentas en una transacción, con nueva validación en el servidor.
 - Columnas `usuarios.email` y `usuarios.debeCambiarClave`, con su migración.
+- **Correo de bienvenida con contraseña temporal** (en segundo plano), cambio obligatorio en el primer
+  ingreso y botón **Enviar correo de bienvenida** en *Editar usuario* (web y móvil).
 - Tests unitarios y e2e, y un Excel de ejemplo.
 
 ### ⏳ Falta
 
-1. **Enviar el correo de bienvenida con la clave temporal.** El módulo de correo ya existe
-   (`src/correo/`, con la plantilla `invitacion`). Para conectarlo:
-   - en `ImportacionService.confirmar()`, **después** del commit, por cada residente con correo:
-     generar una clave temporal aleatoria, guardarla con `bcrypt.hash` (cambiando
-     `CLAVE_PENDIENTE` por el hash) y llamar a `CorreoService`;
-   - es mejor que los envíos vayan **fuera de la petición** (en una cola o en segundo plano), porque
-     con 500 residentes el bcrypt (~250 ms por clave) más el SMTP tardarían minutos; y un fallo de
-     envío no debe deshacer la creación de las cuentas;
-   - devolver `correosEnviados` real y cambiar `CORREO_BIENVENIDA_HABILITADO = true` en
-     `apps/web/src/pages/Admin/Usuarios/importacion.service.ts` y
-     `apps/mobile/src/services/importacion.service.ts`, para quitar el aviso de "envío pendiente";
-   - **alternativa más segura**: en vez de mandar la clave por correo, mandar un **enlace de un solo
-     uso** para crear la contraseña. Requiere una tabla de tokens y una pantalla nueva.
-2. **Obligar a cambiar la clave en el primer ingreso:**
-   - que `POST /auth/login` devuelva `debeCambiarClave`;
-   - crear un endpoint `POST /auth/cambiar-clave`;
-   - en la web y el móvil, llevar a una pantalla de cambio de clave cuando venga en `true`.
-3. **Reenviar bienvenida**: el correo ya se puede registrar o editar desde *Editar residentes*. Falta
-   un botón *Reenviar bienvenida* cuando exista el envío.
+1. ~~Correo de bienvenida, cambio de clave en el primer ingreso y reenviar bienvenida~~: hecho.
+2. **Cola de envíos persistente** (opcional): hoy los envíos en segundo plano viven en memoria; si la
+   API se reinicia a mitad de una importación grande, los que faltaban no se envían (se reenvían
+   desde *Editar usuario*, o se ve quién no la recibió por `bienvenidaEnviadaEn`).
+3. ~~Reenviar bienvenida~~: hecho.
 4. **Reactivar desde la carga** a los residentes desactivados que vuelven a aparecer en el Excel.
    Hoy solo se informan.
 5. **Actualizar datos de residentes existentes** (nombre, especialidad o correo distintos en el

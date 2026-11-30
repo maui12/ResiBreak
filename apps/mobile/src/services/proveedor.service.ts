@@ -74,6 +74,8 @@ export interface TotalComida {
 export interface Conciliacion {
   desde: string;
   hasta: string;
+  /** Método de entrega: false => "conciliadas" son las que entregaste tú (no se pide al residente). */
+  requiereConfirmacionResidente: boolean;
   porTipo: TotalComida[];
   total: Omit<TotalComida, 'tipoComida'>;
 }
@@ -82,11 +84,19 @@ export function obtenerResumenProveedor(): Promise<ResumenProveedor> {
   return peticion<ResumenProveedor>('/proveedor/resumen');
 }
 
-export function obtenerPendientes(dias = 7): Promise<{ hoy: string; hasta: string; total: number; items: PedidoProveedor[] }> {
+export function obtenerPendientes(dias = 7): Promise<{
+  hoy: string;
+  hasta: string;
+  total: number;
+  requiereConfirmacionResidente: boolean;
+  items: PedidoProveedor[];
+}> {
   return peticion('/proveedor/pendientes', { consulta: { dias } });
 }
 
-export function obtenerPedidosDelDia(fecha: string): Promise<{ fecha: string; items: PedidoProveedor[] }> {
+export function obtenerPedidosDelDia(
+  fecha: string,
+): Promise<{ fecha: string; requiereConfirmacionResidente: boolean; items: PedidoProveedor[] }> {
   return peticion('/proveedor/pedidos', { consulta: { fecha } });
 }
 

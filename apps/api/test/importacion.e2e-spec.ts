@@ -98,7 +98,8 @@ describe('Importación de residentes desde Excel (e2e)', () => {
       { rut: '11.111.112-K', nombre: 'Luis Soto', especialidad: 'pediatria', correo: 'Luis.Soto@UCN.cl' },
       { rut: '22.222.222-2', nombre: 'Rosa Díaz', especialidad: 'Dermatología' },
     ]).expect(201);
-    expect(res.body).toMatchObject({ creados: 2, sinCorreo: 1, correosEnviados: 0 });
+    // La bienvenida se envía en segundo plano solo a quien tiene correo.
+    expect(res.body).toMatchObject({ creados: 2, sinCorreo: 1, correosEnProceso: 1, correoConfigurado: true });
 
     const ds = app.get(DataSource);
     const luis = await ds.getRepository(Becado).findOneByOrFail({ rut: '11111112-K' });

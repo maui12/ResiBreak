@@ -34,19 +34,26 @@ export interface Configuracion {
   costoAlmuerzo: number;
   costoOnce: number;
   costoCena: number;
+  /**
+   * Método de entrega. true: una comida queda repartida con la marca del proveedor y la confirmación
+   * del residente. false: basta la del proveedor (los residentes no ven "Confirmar recepción").
+   */
+  requiereConfirmacionResidente: boolean;
   /** Fecha y hora (ISO) del último cambio. */
   actualizadoEn: string;
 }
 
-/** Campos que se pueden editar. */
-export type ClaveConfiguracion = Exclude<keyof Configuracion, 'actualizadoEn'>;
+/** Campos numéricos que se editan en el catálogo (el método de entrega tiene su propio control). */
+export type ClaveConfiguracion = Exclude<keyof Configuracion, 'actualizadoEn' | 'requiereConfirmacionResidente'>;
 
 export function obtenerConfiguracion(): Promise<Configuracion> {
   return peticion<Configuracion>('/configuracion');
 }
 
 /** Guarda solo los campos indicados y devuelve la configuración resultante. */
-export function actualizarConfiguracion(cambios: Partial<Record<ClaveConfiguracion, number>>): Promise<Configuracion> {
+export function actualizarConfiguracion(
+  cambios: Partial<Record<ClaveConfiguracion, number>> & { requiereConfirmacionResidente?: boolean },
+): Promise<Configuracion> {
   return peticion<Configuracion>('/configuracion', { metodo: 'PUT', cuerpo: cambios });
 }
 
@@ -57,9 +64,11 @@ export interface ResumenPanel {
   gastoMes: number;
   /** Comidas del mes sin cancelar (pendientes + repartidas). */
   comidasProgramadas: number;
-  /** Con las dos confirmaciones: proveedor y residente. */
+  /** Método de entrega vigente: si se exige la confirmación del residente. */
+  requiereConfirmacionResidente: boolean;
+  /** Con las dos confirmaciones (o solo la del proveedor si no se exige la del residente). */
   comidasRepartidas: number;
-  /** Confirmadas solo por el proveedor o solo por el residente. */
+  /** Confirmadas solo por el proveedor o solo por el residente (0 si no se exige la del residente). */
   comidasParcialmenteRepartidas: number;
   becadosActivos: number;
   /** Becados con más turnos que `maxTurnosMes` en el mes. */
@@ -259,9 +268,10 @@ export interface InformeHospital {
   entregadas: number;
   /** Confirmadas por el residente. */
   recibidas: number;
-  /** Con las dos confirmaciones. */
+  /** Repartidas según el método de entrega (las dos confirmaciones, o solo la del proveedor). */
   conciliadas: number;
   montoConciliado: number;
+  requiereConfirmacionResidente: boolean;
   porTipo: InformeComida[];
 }
 

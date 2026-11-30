@@ -13,7 +13,10 @@ import AgregarUsuario from './pages/Admin/Usuarios/AgregarUsuario.tsx';
 import EditarUsuario from './pages/Admin/Usuarios/EditarUsuario.tsx';
 import ListaUsuarios from './pages/Admin/Usuarios/ListaUsuarios.tsx';
 import Usuarios from './pages/Admin/Usuarios/Usuarios.tsx';
+import CambiarClave from './pages/Login/CambiarClave.tsx';
 import Login from './pages/Login/Login.tsx';
+import RecuperarClave from './pages/Login/RecuperarClave.tsx';
+import MiCuenta from './pages/MiCuenta/MiCuenta.tsx';
 import ProveedorLayout from './pages/Proveedor/comun/ProveedorLayout.tsx';
 import HistorialPedidos from './pages/Proveedor/Historial/HistorialPedidos.tsx';
 import Pendientes from './pages/Proveedor/Pendientes/Pendientes.tsx';
@@ -31,6 +34,9 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/recuperar-clave" element={<RecuperarClave />} />
+      {/* Cualquier rol con sesión (obligatorio tras entrar con una contraseña temporal). */}
+      <Route path="/cambiar-clave" element={<CambiarClave />} />
       <Route path="/" element={<Navigate to="/login" replace />} />
 
       {/* Administración: admin y consulta (el backend impide que consulta modifique datos). */}
@@ -45,6 +51,7 @@ function App() {
           <Route path="informes" element={<Informes />} />
           <Route path="pedidos" element={<Pedidos />} />
           <Route path="notificaciones" element={<Notificaciones />} />
+          <Route path="mi-cuenta" element={<MiCuenta />} />
           {/* Administrar usuarios: solo admin (consulta no puede modificar cuentas). */}
           <Route path="usuarios" element={<RutaProtegida roles={SOLO_ADMIN} />}>
             <Route index element={<Usuarios />} />
@@ -63,6 +70,7 @@ function App() {
           <Route path="pendientes" element={<Pendientes />} />
           <Route path="totales" element={<Totales />} />
           <Route path="historial" element={<HistorialPedidos />} />
+          <Route path="mi-cuenta" element={<MiCuenta />} />
           {/* Dirección anterior de la pantalla de inicio. */}
           <Route path="pedidos-de-hoy" element={<Navigate to="/proveedor/proximos-dias" replace />} />
         </Route>
@@ -77,6 +85,7 @@ function App() {
           <Route path="cambiar" element={<Cambiar />} />
           <Route path="cancelar" element={<Cancelar />} />
           <Route path="confirmar" element={<ConfirmarRecepcion />} />
+          <Route path="mi-cuenta" element={<MiCuenta />} />
         </Route>
       </Route>
 

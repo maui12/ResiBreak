@@ -49,6 +49,17 @@ describe('leerResidentesDeExcel', () => {
     expect(r.filas[3].aviso).toBeUndefined(); // vacío: sin correo, pero sin aviso de error
   });
 
+  it('reconoce la columna "CORREOS PERSONALES" del Excel de la institución, entre otras columnas', () => {
+    const r = leerResidentesDeExcel(
+      excel([
+        ['N°', 'NOMBRE', 'RUT', 'ESPECIALIDAD', 'AÑO', 'CORREOS PERSONALES', 'TELÉFONO'],
+        [1, 'Juan Pérez', '12345678-5', 'Pediatría', 'R1', 'Juan.Perez@Gmail.com', '+56 9 1234 5678'],
+      ]),
+    );
+    expect(r.tieneColumnaCorreo).toBe(true);
+    expect(r.filas[0]).toMatchObject({ rut: '12345678-5', correo: 'juan.perez@gmail.com' });
+  });
+
   it('informa las filas con problemas sin detener la lectura', () => {
     const r = leerResidentesDeExcel(
       excel([

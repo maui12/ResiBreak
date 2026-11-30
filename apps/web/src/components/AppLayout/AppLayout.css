@@ -188,10 +188,27 @@
   border-top: 1px solid var(--color-border);
   color: var(--ucn-blue);
   font-size: 12px;
+  flex-wrap: wrap;
 }
 
+/* Texto en la primera línea; "Cambiar contraseña" y "Cerrar sesión" juntos en la segunda. */
 .app-menu-pie > span:nth-child(2) {
+  flex: 1 1 calc(100% - 24px);
+}
+
+.app-menu-pie .app-salir {
   flex: 1;
+  text-align: center;
+  text-decoration: none;
+}
+
+.app-cambiar-clave {
+  border-color: var(--ucn-blue);
+  color: var(--ucn-blue);
+}
+
+.app-salir.app-cambiar-clave:hover {
+  background: var(--color-surface-alt, #eef2f7);
 }
 
 .app-punto-estado {

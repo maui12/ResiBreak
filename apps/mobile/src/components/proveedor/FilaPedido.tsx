@@ -25,10 +25,20 @@ interface Props {
   onConfirmar: () => void;
   /** Mostrar el hospital en la fila (cuando la lista no está agrupada por hospital). */
   mostrarHospital?: boolean;
+  /** Método de entrega: si se pide la confirmación del residente (si no, no se muestra su sello). */
+  mostrarResidente?: boolean;
 }
 
-/** Una comida a entregar: a quién, qué, dónde y sus dos confirmaciones. */
-export default function FilaPedido({ pedido: p, confirmable, confirmando, deshabilitado, onConfirmar, mostrarHospital }: Props) {
+/** Una comida a entregar: a quién, qué, dónde y sus confirmaciones. */
+export default function FilaPedido({
+  pedido: p,
+  confirmable,
+  confirmando,
+  deshabilitado,
+  onConfirmar,
+  mostrarHospital,
+  mostrarResidente = true,
+}: Props) {
   const { proveedor, residente } = p.confirmaciones;
   return (
     <View style={[styles.fila, proveedor && styles.filaEntregada]}>
@@ -42,9 +52,11 @@ export default function FilaPedido({ pedido: p, confirmable, confirmando, deshab
           <View style={[styles.sello, proveedor && styles.selloOk]}>
             <Text style={styles.selloTexto}>{proveedor ? '✓ Entregado' : 'Sin entregar'}</Text>
           </View>
-          <View style={[styles.sello, residente && styles.selloOk]}>
-            <Text style={styles.selloTexto}>{residente ? '✓ Residente confirmó' : 'Residente sin confirmar'}</Text>
-          </View>
+          {mostrarResidente && (
+            <View style={[styles.sello, residente && styles.selloOk]}>
+              <Text style={styles.selloTexto}>{residente ? '✓ Residente confirmó' : 'Residente sin confirmar'}</Text>
+            </View>
+          )}
         </View>
       </View>
 

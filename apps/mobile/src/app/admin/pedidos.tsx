@@ -45,6 +45,8 @@ interface DatosPedidos {
   pedidos: PedidoReparto[];
   /** 1 = los becados pueden agendar, cambiar o cancelar hasta las 23:59 del día anterior. */
   anticipacionMinimaDias: number;
+  /** Método de entrega: si se exige la confirmación del residente. */
+  requiereConfirmacionResidente: boolean;
 }
 
 /** "a las 23:59 del día anterior", según la anticipación configurada. */
@@ -110,7 +112,13 @@ export default function PedidosAdminScreen() {
       ])
         .then(([resumen, pedidos, configuracion]) => {
           if (!activo) return;
-          setDatos({ clave: claveMes, resumen, pedidos, anticipacionMinimaDias: configuracion.anticipacionMinimaDias });
+          setDatos({
+            clave: claveMes,
+            resumen,
+            pedidos,
+            anticipacionMinimaDias: configuracion.anticipacionMinimaDias,
+            requiereConfirmacionResidente: configuracion.requiereConfirmacionResidente,
+          });
           setError(null);
         })
         .catch((e: unknown) => {
@@ -129,6 +137,7 @@ export default function PedidosAdminScreen() {
   const parciales = resumen?.comidasParcialmenteRepartidas ?? 0;
   const porRepartir = Math.max(0, totalRaciones - repartidas - parciales);
   const porcentaje = (valor: number) => (totalRaciones ? (valor / totalRaciones) * 100 : 0);
+  const conResidente = vigentes?.requiereConfirmacionResidente ?? true;
 
   /* ---- Lista de reparto ---- */
   const pedidos = vigentes?.pedidos ?? [];
@@ -174,10 +183,12 @@ export default function PedidosAdminScreen() {
                     <View style={[styles.punto, { backgroundColor: COLOR_ESTADO.repartido.texto }]} />
                     <Text style={styles.leyendaTexto}>{formatoNumero(repartidas)} repartidas</Text>
                   </View>
-                  <View style={styles.leyendaItem}>
-                    <View style={[styles.punto, { backgroundColor: COLOR_ESTADO.parcial.texto }]} />
-                    <Text style={styles.leyendaTexto}>{formatoNumero(parciales)} parcialmente repartidas</Text>
-                  </View>
+                  {conResidente && (
+                    <View style={styles.leyendaItem}>
+                      <View style={[styles.punto, { backgroundColor: COLOR_ESTADO.parcial.texto }]} />
+                      <Text style={styles.leyendaTexto}>{formatoNumero(parciales)} parcialmente repartidas</Text>
+                    </View>
+                  )}
                   <View style={styles.leyendaItem}>
                     <View style={[styles.punto, { backgroundColor: COLOR_ESTADO.programado.texto }]} />
                     <Text style={styles.leyendaTexto}>{formatoNumero(porRepartir)} por repartir</Text>
@@ -233,7 +244,7 @@ export default function PedidosAdminScreen() {
                 {(
                   [
                     ['Repartidos', repartidas, COLOR_ESTADO.repartido.texto],
-                    ['Parcialmente repartidos', parciales, COLOR_ESTADO.parcial.texto],
+                    ...(conResidente ? ([['Parcialmente repartidos', parciales, COLOR_ESTADO.parcial.texto]] as const) : []),
                     ['Por repartir', porRepartir, COLOR_ESTADO.programado.texto],
                   ] as const
                 ).map(([etiqueta, valor, color]) => (
@@ -255,6 +266,12 @@ export default function PedidosAdminScreen() {
                     </View>
                   </View>
                 ))}
+                <Text style={styles.nota}>
+                  {conResidente
+                    ? 'Método de entrega: una comida queda repartida cuando el proveedor la entrega y el residente confirma que la recibió.'
+                    : 'Método de entrega: solo proveedor. Una comida queda repartida cuando el proveedor la marca como entregada.'}{' '}
+                  Se cambia en Configuración.
+                </Text>
               </View>
 
               {/* Aviso al encargado */}
@@ -321,7 +338,9 @@ export default function PedidosAdminScreen() {
                             p.estadoReparto === 'parcial'
                               ? [
                                   confirmacionDe('Proveedor', p.confirmaciones.proveedor, p.comidas.length),
-                                  confirmacionDe('Residente', p.confirmaciones.residente, p.comidas.length),
+                                  ...(conResidente
+                                    ? [confirmacionDe('Residente', p.confirmaciones.residente, p.comidas.length)]
+                                    : []),
                                 ]
                               : [];
                           return (

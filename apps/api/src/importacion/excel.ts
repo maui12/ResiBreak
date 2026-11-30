@@ -13,14 +13,23 @@ export const LARGO_CORREO = 254;
 
 /**
  * Encabezados reconocidos, ya normalizados (sin tildes, minúsculas, espacios simples).
- * NOMBRE, RUT y ESPECIALIDAD son obligatorios; CORREO es opcional (aún no está confirmado que venga).
- * El resto de las columnas del Excel se ignoran.
+ * NOMBRE, RUT y ESPECIALIDAD son obligatorios; el correo es opcional (en el Excel de la institución
+ * viene como "CORREOS PERSONALES"). El resto de las columnas del Excel se ignoran.
  */
 const ENCABEZADOS = {
   rut: ['rut'],
   nombre: ['nombre'],
   especialidad: ['especialidad'],
-  correo: ['correo', 'correo electronico', 'email', 'e-mail', 'mail'],
+  correo: [
+    'correos personales',
+    'correo personal',
+    'correo',
+    'correos',
+    'correo electronico',
+    'email',
+    'e-mail',
+    'mail',
+  ],
 } as const;
 type Campo = keyof typeof ENCABEZADOS;
 const OBLIGATORIOS: Campo[] = ['nombre', 'rut', 'especialidad'];

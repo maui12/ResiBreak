@@ -49,6 +49,8 @@ function Pedidos() {
     ]),
   );
   const [resumen, pedidos, configuracion] = datos ?? [null, [], null];
+  /** Método de entrega: si se exige la confirmación del residente para considerar repartida una comida. */
+  const conResidente = configuracion?.requiereConfirmacionResidente ?? true;
 
   const totalRaciones = resumen?.comidasProgramadas ?? 0;
   const repartidas = resumen?.comidasRepartidas ?? 0;
@@ -92,10 +94,12 @@ function Pedidos() {
               <li>
                 <span className="pedidos-punto pedidos-punto--repartido" /> {formatoNumero(repartidas)} repartidas
               </li>
-              <li>
-                <span className="pedidos-punto pedidos-punto--parcial" /> {formatoNumero(parciales)} parcialmente
-                repartidas
-              </li>
+              {conResidente && (
+                <li>
+                  <span className="pedidos-punto pedidos-punto--parcial" /> {formatoNumero(parciales)} parcialmente
+                  repartidas
+                </li>
+              )}
               <li>
                 <span className="pedidos-punto pedidos-punto--programado" /> {formatoNumero(porRepartir)} por repartir
               </li>
@@ -144,7 +148,7 @@ function Pedidos() {
                   {(
                     [
                       ['Repartidos', repartidas, 'delivered-progress'],
-                      ['Parcialmente repartidos', parciales, 'partial-progress'],
+                      ...(conResidente ? ([['Parcialmente repartidos', parciales, 'partial-progress']] as const) : []),
                       ['Por repartir', porRepartir, 'pending-progress'],
                     ] as const
                   ).map(([etiqueta, valor, clase]) => (
@@ -160,6 +164,12 @@ function Pedidos() {
                       </div>
                     </div>
                   ))}
+                  <p className="pedidos-nota">
+                    {conResidente
+                      ? 'Método de entrega: una comida queda repartida cuando el proveedor la entrega y el residente confirma que la recibió.'
+                      : 'Método de entrega: solo proveedor. Una comida queda repartida cuando el proveedor la marca como entregada.'}{' '}
+                    Se cambia en Configuración.
+                  </p>
                 </section>
 
                 <section className="pedidos-card manager-notice">
@@ -237,7 +247,9 @@ function Pedidos() {
                             <ul className="pedido-partes">
                               {[
                                 confirmacionDe('Proveedor', p.confirmaciones.proveedor, p.comidas.length),
-                                confirmacionDe('Residente', p.confirmaciones.residente, p.comidas.length),
+                                ...(conResidente
+                                  ? [confirmacionDe('Residente', p.confirmaciones.residente, p.comidas.length)]
+                                  : []),
                               ].map((parte) => (
                                 <li key={parte.texto} className={parte.listo ? 'parte-lista' : 'parte-falta'}>
                                   <span aria-hidden="true">{parte.listo ? '✓' : '✗'}</span> {parte.texto}

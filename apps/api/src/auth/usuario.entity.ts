@@ -4,9 +4,9 @@ import { Rol } from '../common/roles.js';
 import { Hospital } from '../hospitales/hospital.entity.js';
 
 /**
- * Valor de passwordHash de una cuenta que todavía no tiene contraseña (por ejemplo, un residente
- * cargado desde Excel que aún no recibe su correo de bienvenida). No es un hash bcrypt válido, así
- * que con él no se puede iniciar sesión hasta que se asigne una contraseña.
+ * Valor de passwordHash de una cuenta que todavía no tiene contraseña propia (por ejemplo, un
+ * residente recién creado). No es un hash bcrypt válido: solo puede entrar con la contraseña temporal
+ * del correo (claveTemporalHash) o con una que le asigne el admin.
  */
 export const CLAVE_PENDIENTE = '!pendiente';
 
@@ -41,6 +41,21 @@ export class Usuario {
   /** true => en su próximo ingreso debe cambiar la contraseña (cuentas nuevas con clave temporal). */
   @Column({ type: 'boolean', default: false })
   debeCambiarClave: boolean;
+
+  /**
+   * Contraseña temporal enviada por correo (bienvenida o recuperación). Sirve para un solo ingreso,
+   * vence en claveTemporalVence y no reemplaza a la contraseña real: si la persona la recuerda, sigue
+   * funcionando. Al entrar con ella, debe elegir una contraseña nueva.
+   */
+  @Column({ type: 'varchar', length: 100, nullable: true, select: false })
+  claveTemporalHash: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  claveTemporalVence: Date | null;
+
+  /** Último envío correcto del correo de bienvenida (null = nunca se envió). */
+  @Column({ type: 'timestamptz', nullable: true })
+  bienvenidaEnviadaEn: Date | null;
 
   /** Ficha del becado. OneToOne => FK a becados.id + UNIQUE: una ficha, una sola cuenta. */
   @Column({ type: 'int', nullable: true })

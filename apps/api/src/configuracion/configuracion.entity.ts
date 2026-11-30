@@ -44,6 +44,17 @@ export class Configuracion {
   @Column({ type: 'int', default: 6200 })
   costoCena: number;
 
+  /**
+   * Método de entrega:
+   *  - true (por defecto): una comida queda "repartida" cuando la marca el proveedor Y el residente
+   *    confirma que la recibió (con una sola confirmación queda "parcialmente repartida");
+   *  - false: basta con que el proveedor la marque como entregada. Los residentes no ven la opción
+   *    de confirmar recepción.
+   * Se aplica al leer: cambiarla recalcula también los estados y totales de los días anteriores.
+   */
+  @Column({ type: 'boolean', default: true })
+  requiereConfirmacionResidente: boolean;
+
   @UpdateDateColumn()
   actualizadoEn: Date;
 }

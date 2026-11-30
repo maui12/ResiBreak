@@ -5,12 +5,6 @@ import type { ResidenteNuevo, ResultadoImportacion, VistaPrevia } from './import
 export const TAMANO_MAXIMO_ARCHIVO = 2 * 1024 * 1024;
 export const EXTENSIONES_ACEPTADAS = '.xlsx,.xls,.csv';
 
-/**
- * El correo de bienvenida todavía no se envía (ver apps/api/src/importacion/README.md).
- * Cuando se implemente, cambiar a true para quitar el aviso de "envío pendiente".
- */
-export const CORREO_BIENVENIDA_HABILITADO = false;
-
 /** Paso 1: sube el Excel y recibe qué residentes y especialidades son nuevos. No guarda nada. */
 export function obtenerVistaPrevia(archivo: File) {
   const datos = new FormData();

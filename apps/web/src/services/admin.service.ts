@@ -30,15 +30,22 @@ export interface Configuracion {
   costoAlmuerzo: number;
   costoOnce: number;
   costoCena: number;
+  /**
+   * Método de entrega. true: una comida queda repartida con la marca del proveedor y la confirmación
+   * del residente. false: basta la del proveedor (los residentes no ven "Confirmar recepción").
+   */
+  requiereConfirmacionResidente: boolean;
   actualizadoEn: string;
 }
 
-export type ClaveConfiguracion = Exclude<keyof Configuracion, 'actualizadoEn'>;
+/** Campos numéricos (los del catálogo de la pantalla). */
+export type ClaveConfiguracion = Exclude<keyof Configuracion, 'actualizadoEn' | 'requiereConfirmacionResidente'>;
 
 export const obtenerConfiguracion = () => api<Configuracion>('/configuracion');
 
-export const actualizarConfiguracion = (cambios: Partial<Record<ClaveConfiguracion, number>>) =>
-  api<Configuracion>('/configuracion', json('PUT', cambios));
+export const actualizarConfiguracion = (
+  cambios: Partial<Record<ClaveConfiguracion, number>> & { requiereConfirmacionResidente?: boolean },
+) => api<Configuracion>('/configuracion', json('PUT', cambios));
 
 /* ---------------------------------- Panel ---------------------------------- */
 
@@ -55,9 +62,11 @@ export interface TotalesConciliacion {
 export interface ResumenPanel {
   gastoMes: number;
   comidasProgramadas: number;
-  /** Con las dos confirmaciones: proveedor y residente. */
+  /** Método de entrega vigente: si se exige la confirmación del residente. */
+  requiereConfirmacionResidente: boolean;
+  /** Con las dos confirmaciones (o solo la del proveedor si no se exige la del residente). */
   comidasRepartidas: number;
-  /** Confirmadas solo por una de las partes. */
+  /** Confirmadas solo por una de las partes (0 si no se exige la del residente). */
   comidasParcialmenteRepartidas: number;
   becadosActivos: number;
   becadosSobreLimite: number;
@@ -94,7 +103,10 @@ export const obtenerBecados = (anio: number, mes: number) =>
 
 /* --------------------------------- Pedidos --------------------------------- */
 
-/** programado = nadie confirmó; parcial = falta una parte; repartido = proveedor y residente confirmaron. */
+/**
+ * programado = nadie confirmó; parcial = falta una parte; repartido = proveedor y residente confirmaron.
+ * Si no se exige la confirmación del residente, solo cuenta la del proveedor.
+ */
 export type EstadoReparto = 'programado' | 'parcial' | 'repartido';
 
 export const NOMBRE_ESTADO_REPARTO: Record<EstadoReparto, string> = {
@@ -178,8 +190,10 @@ export interface InformeHospital {
   monto: number;
   entregadas: number;
   recibidas: number;
+  /** Repartidas según el método de entrega. */
   conciliadas: number;
   montoConciliado: number;
+  requiereConfirmacionResidente: boolean;
   porTipo: InformeComida[];
 }
 

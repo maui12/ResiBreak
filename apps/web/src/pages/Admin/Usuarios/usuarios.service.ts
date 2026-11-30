@@ -1,5 +1,5 @@
 import { api, consulta } from '../../../utils/api';
-import type { RolUsuario, TipoUsuario, VistaUsuario } from './usuarios.types';
+import type { RolUsuario, TipoUsuario, UsuarioCreado, VistaUsuario } from './usuarios.types';
 
 export const listarUsuarios = (tipo: TipoUsuario) => api<VistaUsuario[]>(`/usuarios${consulta({ tipo })}`);
 
@@ -15,8 +15,9 @@ export interface NuevoResidente {
   email: string;
 }
 
+/** Crea la ficha y la cuenta, y envía el correo de bienvenida con la contraseña temporal. */
 export const crearResidente = (datos: NuevoResidente) =>
-  api<VistaUsuario>('/usuarios/residentes', { method: 'POST', body: JSON.stringify(datos) });
+  api<UsuarioCreado>('/usuarios/residentes', { method: 'POST', body: JSON.stringify(datos) });
 
 export interface NuevoUsuario {
   rol: Exclude<RolUsuario, 'residente'>;
@@ -25,8 +26,13 @@ export interface NuevoUsuario {
   email: string;
 }
 
+/** Sin contraseña: la API envía el correo de bienvenida con una contraseña temporal. */
 export const crearUsuario = (datos: NuevoUsuario) =>
-  api<VistaUsuario>('/usuarios', { method: 'POST', body: JSON.stringify(datos) });
+  api<UsuarioCreado>('/usuarios', { method: 'POST', body: JSON.stringify(datos) });
+
+/** Envía (o reenvía) el correo de bienvenida con una contraseña temporal nueva (vence en 7 días). */
+export const enviarBienvenida = (id: number) =>
+  api<VistaUsuario & { correoConfigurado: boolean }>(`/usuarios/${id}/bienvenida`, { method: 'POST' });
 
 export interface CambiosUsuario {
   nombre?: string;
@@ -36,6 +42,9 @@ export interface CambiosUsuario {
   activo?: boolean;
   password?: string;
 }
+
+/** Elimina la cuenta. Sus pedidos y registros anteriores se conservan a su nombre (la ficha queda desactivada). */
+export const eliminarUsuario = (id: number) => api<void>(`/usuarios/${id}`, { method: 'DELETE' });
 
 export const actualizarUsuario = (id: number, cambios: CambiosUsuario) =>
   api<VistaUsuario>(`/usuarios/${id}`, { method: 'PATCH', body: JSON.stringify(cambios) });

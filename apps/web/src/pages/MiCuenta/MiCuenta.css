@@ -1,0 +1,148 @@
+.cuenta {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 44rem;
+  padding: 1.5rem 2rem 2rem;
+}
+
+.cuenta-titulo {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 600;
+}
+
+.cuenta-subtitulo {
+  margin: 0.25rem 0 0;
+  color: var(--nt-texto-suave);
+}
+
+.cuenta-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--nt-borde);
+  border-radius: 16px;
+  background: var(--nt-tarjeta);
+}
+
+.cuenta-tarjeta h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.cuenta-datos {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+}
+
+.cuenta-datos dt {
+  color: var(--nt-texto-suave);
+}
+
+.cuenta-datos dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.cuenta-nota {
+  margin: 0;
+  color: var(--nt-texto-suave);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.cuenta-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cuenta-valor {
+  word-break: break-all;
+}
+
+.cuenta-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.cuenta-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.cuenta-campo input {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--nt-borde);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--nt-texto);
+  font: inherit;
+}
+
+.cuenta-campo input:focus-visible {
+  outline: 2px solid var(--nt-celeste);
+  outline-offset: 1px;
+}
+
+.cuenta-campo small {
+  color: var(--nt-texto-suave);
+  font-size: 0.8rem;
+}
+
+.cuenta-error {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--nt-rojo);
+  border-radius: 8px;
+  background: rgba(228, 29, 59, 0.12);
+  font-size: 0.9rem;
+}
+
+.cuenta-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.cuenta-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--nt-texto);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cuenta-boton--principal {
+  border-color: var(--ucn-orange);
+  background: var(--ucn-orange);
+  color: #fff;
+}
+
+.cuenta-boton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 600px) {
+  .cuenta {
+    padding: 1rem 16px 1.5rem;
+  }
+}

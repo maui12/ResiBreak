@@ -4,9 +4,9 @@ Envío de correos de la API **sin depender de un proveedor**. El resto del códi
 `CorreoService`; qué servicio envía de verdad (Brevo, Resend, el correo de la UCN…) se decide con
 variables de entorno. Cambiar de proveedor = cambiar el `.env` y el DNS del dominio, sin tocar código.
 
-> **Estado (noviembre 2026):** el módulo está listo y probado (envío real por SMTP verificado con
-> Mailpit). Todavía **no se usa** en ningún flujo: los usuarios no tienen correo guardado. Ver
-> [Próximos pasos](#próximos-pasos-para-usarlo-de-verdad).
+> **Estado (noviembre 2026):** en uso. Envía el correo de bienvenida con una contraseña temporal
+> (altas e importación desde Excel) y el de "¿Olvidaste tu contraseña?". Ver
+> [Flujo de contraseñas](#flujo-de-contraseñas-bienvenida-y-recuperación).
 
 ## Índice
 
@@ -17,7 +17,7 @@ variables de entorno. Cambiar de proveedor = cambiar el `.env` y el DNS del domi
 5. [Opciones de proveedor](#opciones-de-proveedor)
 6. [Si el hosting bloquea SMTP: enviar por API HTTP](#si-el-hosting-bloquea-smtp-enviar-por-api-http)
 7. [Agregar una plantilla nueva](#agregar-una-plantilla-nueva)
-8. [Próximos pasos para usarlo de verdad](#próximos-pasos-para-usarlo-de-verdad)
+8. [Flujo de contraseñas (bienvenida y recuperación)](#flujo-de-contraseñas-bienvenida-y-recuperación)
 
 ---
 
@@ -38,8 +38,8 @@ correo/
   plantillas/
     base.ts               diseño común (encabezado, colores de la app, pie)
     escapar.ts            limpia los datos del usuario antes de meterlos al HTML
-    invitacion.ts         "Te damos la bienvenida a ResiBreak" (crear contraseña)
-    recuperacion.ts       "Restablece tu contraseña"
+    invitacion.ts         "Te damos la bienvenida a ResiBreak" (RUT + contraseña temporal)
+    recuperacion.ts       "Restablece tu contraseña" (contraseña temporal de 60 min)
     prueba.ts             correo para comprobar la configuración
   correo.spec.ts          tests unitarios
 ```
@@ -51,19 +51,19 @@ correo/
 // en el servicio:
 constructor(private readonly correo: CorreoService) {}
 
-await this.correo.enviarInvitacion('ana@ucn.cl', {
-  nombre: 'Ana Soto',
-  enlace: `${this.correo.urlApp}/activar/${token}`,
-  venceEnHoras: 72,
-});
+await this.correo.enviarPrueba('ana@ucn.cl');
 ```
+
+Las contraseñas temporales **no** se envían directo con `CorreoService`: las genera, guarda y envía
+`ClavesTemporalesService` (`src/auth/claves-temporales.service.ts`).
 
 - Si el proveedor falla, `CorreoService` registra el error en el log (con el correo oculto) y
   lanza `503 Service Unavailable` con un mensaje genérico.
 - Cada correo se envía en **HTML y en texto plano**.
 - Las plantillas son funciones de TypeScript: si falta un dato, el compilador avisa. Todo dato del
   usuario pasa por `escapar()`.
-- **Nunca** se envían contraseñas por correo: solo enlaces o códigos de un solo uso que vencen.
+- Lo único "secreto" que viaja por correo son **contraseñas temporales**: de un solo uso, que vencen
+  y obligan a elegir una propia. Las contraseñas reales nunca se envían.
 
 ## Variables de entorno
 
@@ -77,7 +77,7 @@ En `apps/api/.env` (local) o en las variables del hosting (producción). **Nunca
 | `SMTP_USER` | `...` | Usuario SMTP (lo entrega el proveedor). Vacío solo con Mailpit |
 | `SMTP_PASS` | `...` | Clave SMTP o API key del proveedor |
 | `CORREO_REMITENTE` | `"ResiBreak <no-responder@resibreak.cl>"` | Remitente. Debe estar verificado en el proveedor |
-| `CORREO_URL_APP` | `https://app.resibreak.cl` | URL pública de la app, para armar los enlaces |
+| `CORREO_URL_APP` | `https://app.resibreak.cl` | URL pública de la web: los correos muestran un botón "Ingresar" a `<url>/login`. Opcional |
 
 La API **no arranca** si `CORREO_PROVEEDOR=smtp` y falta alguna variable (lo valida
 `env.validation.ts`, igual que `JWT_SECRET`). Sin configurar, arranca en modo `consola`; en
@@ -86,7 +86,7 @@ producción avisa en el log que los correos no se están enviando.
 ## Probar en desarrollo
 
 **Opción 1 — modo consola (sin instalar nada).** Es el modo por defecto: cada correo aparece en el
-log de la API con su texto (útil para copiar un enlace de invitación).
+log de la API con su texto (útil para copiar la contraseña temporal de una bienvenida).
 
 **Opción 2 — Mailpit (ver los correos como los vería el usuario).** Mailpit es un buzón local que
 recibe todo lo que envía la API y no le manda nada a nadie.
@@ -311,19 +311,33 @@ equivalente (`https://api.brevo.com/v3/smtp/email`).
 Recomendaciones de diseño: estilos en línea, tablas en vez de `div` con CSS, ancho máximo 600 px,
 imágenes con URL absoluta (no adjuntas) y siempre versión en texto plano.
 
-## Próximos pasos para usarlo de verdad
+## Flujo de contraseñas (bienvenida y recuperación)
 
-El módulo envía correos, pero ningún flujo lo usa todavía. Para las invitaciones y la recuperación
-de contraseña falta:
+**Contraseña temporal** (`src/auth/clave-temporal.ts`): 10 caracteres sin caracteres que se
+confunden (`ABCDE-FGH23`), generados con `crypto.randomInt`. Al escribirla no importan mayúsculas,
+espacios ni el guion. En la BD solo se guarda su hash (`usuarios.claveTemporalHash`) y su vencimiento
+(`claveTemporalVence`). **No reemplaza** a la contraseña real: si la persona la recuerda, sigue
+funcionando. Cada cuenta tiene a lo más una vigente (una nueva reemplaza a la anterior).
 
-1. **Correo en los usuarios:** columna `email` en `Usuario` (única, en minúsculas, opcional al
-   principio porque los usuarios actuales no lo tienen), su migración y el campo en los DTOs.
-2. **Códigos de un solo uso:** tabla para los enlaces de invitación/recuperación (guardados
-   cifrados, con vencimiento y marca de "usado").
-3. **Endpoints:** crear cuenta con invitación, "olvidé mi contraseña" (siempre la misma respuesta,
-   para no revelar qué correos existen) y "elegir contraseña con el código".
-4. **Pantallas:** campo correo en *Administrar usuarios*, "¿Olvidaste tu contraseña?" en el login y
-   la pantalla para elegir la contraseña desde el enlace.
+| Cuándo | Qué pasa | Vence |
+|---|---|---|
+| El admin crea una cuenta **sin contraseña** y con correo (manual o residente) | Se envía la bienvenida; la respuesta trae `bienvenida: { estado: 'enviado' \| 'fallido' \| 'sin-correo', correoConfigurado }` | 7 días |
+| Importación desde Excel | Bienvenida a cada residente con correo, **en segundo plano** y de a uno; la respuesta trae `correosEnProceso` | 7 días |
+| `POST /api/usuarios/:id/bienvenida` (admin) | Reenvía la bienvenida con una contraseña temporal nueva | 7 días |
+| `POST /api/auth/olvide-clave { rut }` (público, 3/min) | Si la cuenta está activa y tiene correo, envía la recuperación. Responde **siempre lo mismo** y no espera el envío, para no revelar qué RUT existen | 60 min |
+
+**Ingreso con la temporal:** `POST /api/auth/login` la acepta una sola vez (el borrado es atómico).
+La respuesta trae `debeCambiarClave: true` y el token lleva `cc: true`. Con ese token **solo** se
+puede llamar a `POST /api/auth/cambiar-clave`; todo lo demás responde
+`403 "Debes cambiar tu contraseña antes de continuar."` (las apps reconocen ese mensaje). Lo mismo
+pasa con una contraseña que asignó el admin.
+
+**`POST /api/auth/cambiar-clave { claveActual?, claveNueva }`** (cualquier rol): `claveActual` se
+pide siempre, salvo justo después de entrar con una temporal. La nueva debe tener 12 caracteres o
+más y ser distinta de la actual. Devuelve una sesión nueva (`accessToken` sin `cc`).
+
+Si el envío falla al crear una cuenta, la cuenta se crea igual (`estado: 'fallido'`) y el admin
+puede reenviar desde *Editar usuario*. `bienvenidaEnviadaEn` guarda el último envío correcto.
 
 ---
 

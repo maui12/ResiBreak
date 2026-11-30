@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import bcrypt from 'bcryptjs';
 import { DataSource, Not, Repository } from 'typeorm';
@@ -12,6 +12,7 @@ import {
   ROLES_POR_TIPO,
   type TipoUsuario,
 } from './dto/usuario.dto.js';
+import { ClavesTemporalesService, type EstadoBienvenida } from './claves-temporales.service.js';
 import { crearResidentes, unificarEspecialidades } from './residentes.js';
 import { CLAVE_PENDIENTE, Usuario } from './usuario.entity.js';
 
@@ -29,20 +30,29 @@ export interface VistaUsuario {
   hospitalId: number | null;
   /** true => todavía no tiene contraseña (espera el correo de bienvenida o que el admin le asigne una). */
   sinClave: boolean;
+  /** Último correo de bienvenida enviado (null = nunca). */
+  bienvenidaEnviadaEn: Date | null;
   ultimoLoginEn: Date | null;
   creadoEn: Date;
 }
 
 @Injectable()
 export class UsuariosService {
+  private readonly logger = new Logger('Usuarios');
+
   constructor(
     @InjectRepository(Usuario) private readonly usuarios: Repository<Usuario>,
     @InjectRepository(Becado) private readonly becados: Repository<Becado>,
     @InjectDataSource() private readonly ds: DataSource,
     private readonly turnosDisponibles: TurnosDisponiblesService,
+    private readonly claves: ClavesTemporalesService,
   ) {}
 
-  async crear(dto: CrearUsuarioDto) {
+  /**
+   * Si no se indica contraseña, la cuenta recibe el correo de bienvenida con una contraseña temporal.
+   * Si el admin pone una, no se envía nada: el admin se la entrega a la persona.
+   */
+  async crear(dto: CrearUsuarioDto): Promise<VistaUsuario & { bienvenida: EstadoBienvenida | null }> {
     let becadoId: number | null = null;
     let hospitalId: number | null = dto.hospitalId ?? null;
 
@@ -73,17 +83,25 @@ export class UsuariosService {
         hospitalId,
       }),
     );
-    return this.obtener(guardado.id);
+    const bienvenida = dto.password ? null : await this.claves.bienvenidaAlCrear(guardado.id, guardado.email);
+    return { ...(await this.obtener(guardado.id)), bienvenida };
   }
 
-  /** Alta manual de un residente: ficha + cuenta en una transacción. */
-  async crearResidente(dto: CrearResidenteDto) {
+  /** Alta manual de un residente: ficha + cuenta en una transacción, y luego el correo de bienvenida. */
+  async crearResidente(dto: CrearResidenteDto): Promise<VistaUsuario & { bienvenida: EstadoBienvenida }> {
     const [residente] = unificarEspecialidades(
       [{ rut: dto.rut, nombre: dto.nombre, especialidad: dto.especialidad, correo: dto.email }],
       await this.turnosDisponibles.especialidades(),
     );
     const [creado] = await this.ds.transaction((m) => crearResidentes(m, [residente]));
-    return this.obtener(creado.usuarioId);
+    const bienvenida = await this.claves.bienvenidaAlCrear(creado.usuarioId, creado.correo);
+    return { ...(await this.obtener(creado.usuarioId)), bienvenida };
+  }
+
+  /** Envía (o reenvía) el correo de bienvenida con una contraseña temporal nueva. */
+  async enviarBienvenida(id: number) {
+    await this.claves.enviarBienvenida(id);
+    return { ...(await this.obtener(id)), correoConfigurado: this.claves.correoConfigurado };
   }
 
   async listar(tipo?: TipoUsuario): Promise<VistaUsuario[]> {
@@ -153,6 +171,27 @@ export class UsuariosService {
     return this.obtener(id);
   }
 
+  /**
+   * Elimina la cuenta (datos de acceso: RUT para iniciar sesión, correo y contraseña). Lo histórico se
+   * conserva: los pedidos están ligados a la ficha del becado (con su nombre), no a la cuenta; en los
+   * residentes esa ficha queda desactivada. Las marcas "entregado por" o "leída por" guardan solo el id.
+   */
+  async eliminar(id: number, idActual?: number) {
+    const u = await this.usuarios.findOneBy({ id });
+    if (!u) throw new NotFoundException('Usuario no encontrado');
+    if (id === idActual) throw new BadRequestException('No puedes eliminar tu propia cuenta');
+    if (u.rol === Rol.ADMIN && u.activo) {
+      const otrosAdmins = await this.usuarios.countBy({ rol: Rol.ADMIN, activo: true, id: Not(id) });
+      if (otrosAdmins === 0) throw new BadRequestException('Debe quedar al menos un administrador activo');
+    }
+
+    await this.ds.transaction(async (m) => {
+      await m.delete(Usuario, id);
+      if (u.becadoId) await m.update(Becado, u.becadoId, { activo: false });
+    });
+    this.logger.log(`Cuenta eliminada (usuario id=${id}, rol ${u.rol}) por usuario id=${idActual ?? '?'}`);
+  }
+
   /** 409 con un mensaje claro si el RUT o el correo ya los usa otra cuenta. */
   private async revisarDisponibles(
     rut: string | null,
@@ -183,6 +222,7 @@ export class UsuariosService {
       especialidad: u.becado?.especialidad ?? null,
       hospitalId: u.hospitalId,
       sinClave: u.passwordHash === CLAVE_PENDIENTE,
+      bienvenidaEnviadaEn: u.bienvenidaEnviadaEn,
       ultimoLoginEn: u.ultimoLoginEn,
       creadoEn: u.creadoEn,
     };

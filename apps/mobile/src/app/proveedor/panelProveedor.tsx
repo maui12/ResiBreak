@@ -11,6 +11,7 @@ import { MENU_PROVEEDOR } from '@/constants/menus';
 import { Colors, Radios, Spacing } from '@/constants/theme';
 import {
   NOMBRE_COMIDA,
+  PLURAL_COMIDA,
   TIPOS_COMIDA,
   confirmarEntrega,
   obtenerPedidosDelDia,
@@ -25,7 +26,7 @@ const INTERVALO_MS = 60_000;
 
 /**
  * Inicio del proveedor: cuántas comidas de cada tipo hay que preparar hoy y cada uno de los
- * 7 días siguientes, y el detalle del día elegido agrupado por hospital (Coquimbo, La Serena…).
+ * 7 días siguientes, y el detalle del día elegido agrupado por comida (desayunos, almuerzos, onces, cenas).
  */
 export default function PanelProveedorScreen() {
   const [resumen, setResumen] = useState<ResumenProveedor | null>(null);
@@ -34,6 +35,8 @@ export default function PanelProveedorScreen() {
   const [error, setError] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState<number | null>(null);
+  /** Método de entrega: si se pide la confirmación del residente. */
+  const [conResidente, setConResidente] = useState(true);
 
   const hoy = resumen?.hoy ?? null;
   const fechaVista = fecha ?? hoy;
@@ -45,6 +48,7 @@ export default function PanelProveedorScreen() {
       const detalle = await obtenerPedidosDelDia(dia ?? r.hoy);
       setResumen(r);
       setPedidos(detalle.items);
+      setConResidente(detalle.requiereConfirmacionResidente !== false);
       setError(null);
     } catch (e) {
       setError(mensajeDeError(e));
@@ -81,10 +85,16 @@ export default function PanelProveedorScreen() {
     }
   }
 
-  // Detalle del día agrupado por hospital: es el recorrido de reparto.
-  const grupos = new Map<string, PedidoProveedor[]>();
-  for (const p of pedidos ?? []) grupos.set(p.becado.hospital, [...(grupos.get(p.becado.hospital) ?? []), p]);
-  const hospitales = [...grupos.keys()].sort((a, b) => a.localeCompare(b, 'es'));
+  // Detalle del día agrupado por comida (desayunos, almuerzos, onces, cenas); dentro, por hospital y nombre.
+  const secciones = TIPOS_COMIDA.map((tipo) => ({
+    tipo,
+    items: (pedidos ?? [])
+      .filter((p) => p.tipoComida === tipo)
+      .sort(
+        (a, b) =>
+          a.becado.hospital.localeCompare(b.becado.hospital, 'es') || a.becado.nombre.localeCompare(b.becado.nombre, 'es'),
+      ),
+  })).filter((s) => s.items.length > 0);
   const diaElegido = resumen?.dias.find((d) => d.fecha === fechaVista) ?? null;
 
   return (
@@ -94,7 +104,7 @@ export default function PanelProveedorScreen() {
           {resumen && hoy && fechaVista && (
             <>
               <View style={styles.kpis}>
-                <Pressable style={styles.kpi} onPress={() => router.navigate('/proovedor/pendientes')} accessibilityRole="button">
+                <Pressable style={styles.kpi} onPress={() => router.navigate('/proveedor/pendientes')} accessibilityRole="button">
                   <Text style={[styles.kpiValor, resumen.pendientesHoy > 0 && { color: Colors.admin.ambar }]}>{resumen.pendientesHoy}</Text>
                   <Text style={styles.kpiEtiqueta}>Por entregar hoy ›</Text>
                 </Pressable>
@@ -179,26 +189,26 @@ export default function PanelProveedorScreen() {
                   <Text style={styles.vacioTexto}>No hay pedidos para este día.</Text>
                 </View>
               ) : (
-                hospitales.map((h) => {
-                  const items = grupos.get(h) ?? [];
-                  return (
-                    <View key={h} style={styles.grupo}>
-                      <Text style={styles.grupoTitulo} accessibilityRole="header">
-                        Hospital {h} · {items.filter((p) => !p.confirmaciones.proveedor).length} por entregar de {items.length}
-                      </Text>
-                      {items.map((p) => (
-                        <FilaPedido
-                          key={p.id}
-                          pedido={p}
-                          confirmable={esHoy}
-                          confirmando={confirmando === p.id}
-                          deshabilitado={confirmando !== null}
-                          onConfirmar={() => confirmar(p)}
-                        />
-                      ))}
-                    </View>
-                  );
-                })
+                secciones.map(({ tipo, items }) => (
+                  <View key={tipo} style={styles.grupo}>
+                    <Text style={styles.grupoTitulo} accessibilityRole="header">
+                      {PLURAL_COMIDA[tipo]} · {items.filter((p) => !p.confirmaciones.proveedor).length} por entregar de{' '}
+                      {items.length}
+                    </Text>
+                    {items.map((p) => (
+                      <FilaPedido
+                        key={p.id}
+                        pedido={p}
+                        confirmable={esHoy}
+                        confirmando={confirmando === p.id}
+                        deshabilitado={confirmando !== null}
+                        onConfirmar={() => confirmar(p)}
+                        mostrarHospital
+                        mostrarResidente={conResidente}
+                      />
+                    ))}
+                  </View>
+                ))
               )}
             </>
           )}

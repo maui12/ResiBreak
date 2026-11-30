@@ -99,6 +99,8 @@ export class ResidenteService {
         /** Primer día que se puede agendar, cambiar o cancelar en este momento (hora de Chile). */
         primerDiaPermitido: primerDiaPermitido(config.anticipacionMinimaDias),
         horaLimite: '23:59',
+        /** Método de entrega: si el residente debe confirmar que recibió cada comida (si no, la opción se oculta). */
+        confirmarRecepcion: config.requiereConfirmacionResidente,
       },
       turnoHoy: turnoHoy ? { fecha: turnoHoy.fecha, tipo: turnoHoy.tipo } : null,
       comidasHoy: this.ordenar(comidasHoy).map((p) => this.aRespuesta(p)),
@@ -383,6 +385,11 @@ export class ResidenteService {
    */
   async confirmarRecepcion(becadoId: number | null, pedidoId: number) {
     const becado = await this.becadoDe(becadoId);
+    if (!(await this.configuracion.obtener()).requiereConfirmacionResidente) {
+      throw new BadRequestException(
+        'La confirmación de recepción está desactivada: las comidas quedan repartidas cuando el proveedor las entrega',
+      );
+    }
     const hoy = hoyChile();
     const resultado = await this.pedidos.update(
       {
@@ -422,21 +429,27 @@ export class ResidenteService {
     const desde = `${anio}-${pad(mes)}-01`;
     const hasta = `${anio}-${pad(mes)}-${pad(ultimoDiaDelMes(anio, mes))}`;
 
+    const { requiereConfirmacionResidente } = await this.configuracion.obtener();
     const [porConfirmar, totales] = await Promise.all([
-      this.pedidos.find({
-        where: {
-          becadoId: becado.id,
-          estado: Not('cancelado'),
-          recibidoEn: IsNull(),
-          fecha: Between(sumarDias(hoy, -DIAS_PARA_CONFIRMAR), hoy),
-        },
-        relations: { hospital: true, turnoDisponible: true },
-      }),
-      conciliar(this.pedidos, desde, hasta, becado.id),
+      // Si no se exige la confirmación, no hay nada que confirmar.
+      requiereConfirmacionResidente
+        ? this.pedidos.find({
+            where: {
+              becadoId: becado.id,
+              estado: Not('cancelado'),
+              recibidoEn: IsNull(),
+              fecha: Between(sumarDias(hoy, -DIAS_PARA_CONFIRMAR), hoy),
+            },
+            relations: { hospital: true, turnoDisponible: true },
+          })
+        : [],
+      conciliar(this.pedidos, desde, hasta, requiereConfirmacionResidente, becado.id),
     ]);
 
     return {
       hoy,
+      /** false => la confirmación está desactivada: la pantalla lo explica y no muestra la lista. */
+      requiereConfirmacion: requiereConfirmacionResidente,
       diasParaConfirmar: DIAS_PARA_CONFIRMAR,
       porConfirmar: this.ordenar(porConfirmar).map((p) => this.aRespuesta(p)),
       totales: sinMontos(totales),

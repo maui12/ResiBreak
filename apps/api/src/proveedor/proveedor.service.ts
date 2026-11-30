@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { esFechaValida, hoyChile, sumarDias, ultimoDiaDelMes } from '../common/fecha-chile.js';
+import { ConfiguracionService } from '../configuracion/configuracion.service.js';
 import { conciliar } from '../pedidos/conciliacion.js';
 import { Pedido } from '../pedidos/pedido.entity.js';
 import { TIPOS_COMIDA, type TipoComida } from '../common/comidas.js';
@@ -24,7 +25,15 @@ export interface ResumenDia {
 export class ProveedorService {
   private readonly logger = new Logger(ProveedorService.name);
 
-  constructor(@InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>) {}
+  constructor(
+    @InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>,
+    private readonly configuracion: ConfiguracionService,
+  ) {}
+
+  /** Método de entrega: si se pide al residente que confirme (las pantallas muestran o no su confirmación). */
+  private async requiereResidente() {
+    return (await this.configuracion.obtener()).requiereConfirmacionResidente;
+  }
 
   /** Cuántas comidas hay que llevar hoy y cada uno de los próximos 7 días, por tipo de comida. */
   async resumen() {
@@ -84,14 +93,14 @@ export class ProveedorService {
       .andWhere('p.estado <> :cancelado', { cancelado: 'cancelado' });
     if (tipoComida) consulta.andWhere('p.tipoComida = :tipoComida', { tipoComida });
 
-    const filas = await consulta.getMany();
+    const [filas, requiereConfirmacionResidente] = await Promise.all([consulta.getMany(), this.requiereResidente()]);
     filas.sort(
       (a, b) =>
         TIPOS_COMIDA.indexOf(a.tipoComida) - TIPOS_COMIDA.indexOf(b.tipoComida) ||
         a.becado.nombre.localeCompare(b.becado.nombre, 'es'),
     );
 
-    return { fecha: dia, items: filas.map((p) => this.aDetalle(p)) };
+    return { fecha: dia, requiereConfirmacionResidente, items: filas.map((p) => this.aDetalle(p)) };
   }
 
   /**
@@ -101,13 +110,16 @@ export class ProveedorService {
   async pendientes(dias = DIAS_PENDIENTES) {
     const hoy = hoyChile();
     const hasta = sumarDias(hoy, dias);
-    const filas = await this.pedidos
-      .createQueryBuilder('p')
-      .innerJoinAndSelect('p.becado', 'b')
-      .innerJoinAndSelect('p.hospital', 'h')
-      .where('p.fecha BETWEEN :hoy AND :hasta', { hoy, hasta })
-      .andWhere('p.estado = :pendiente', { pendiente: 'pendiente' })
-      .getMany();
+    const [filas, requiereConfirmacionResidente] = await Promise.all([
+      this.pedidos
+        .createQueryBuilder('p')
+        .innerJoinAndSelect('p.becado', 'b')
+        .innerJoinAndSelect('p.hospital', 'h')
+        .where('p.fecha BETWEEN :hoy AND :hasta', { hoy, hasta })
+        .andWhere('p.estado = :pendiente', { pendiente: 'pendiente' })
+        .getMany(),
+      this.requiereResidente(),
+    ]);
 
     filas.sort(
       (a, b) =>
@@ -116,7 +128,7 @@ export class ProveedorService {
         TIPOS_COMIDA.indexOf(a.tipoComida) - TIPOS_COMIDA.indexOf(b.tipoComida) ||
         a.becado.nombre.localeCompare(b.becado.nombre, 'es'),
     );
-    return { hoy, hasta, total: filas.length, items: filas.map((p) => this.aDetalle(p)) };
+    return { hoy, hasta, total: filas.length, requiereConfirmacionResidente, items: filas.map((p) => this.aDetalle(p)) };
   }
 
   /**
@@ -133,7 +145,7 @@ export class ProveedorService {
     if (sumarDias(desde, MAX_DIAS_HISTORIAL) < hasta) {
       throw new BadRequestException(`El rango máximo es de ${MAX_DIAS_HISTORIAL} días`);
     }
-    return conciliar(this.pedidos, desde, hasta);
+    return conciliar(this.pedidos, desde, hasta, await this.requiereResidente());
   }
 
   /** Pedidos pasados (y de hoy) con filtros y paginación. Por defecto, los últimos 30 días. */
@@ -157,15 +169,18 @@ export class ProveedorService {
     if (q.tipoComida) consulta.andWhere('p.tipoComida = :tipoComida', { tipoComida: q.tipoComida });
     if (q.estado) consulta.andWhere('p.estado = :estado', { estado: q.estado });
 
-    const [filas, total] = await consulta
-      .orderBy('p.fecha', 'DESC')
-      .addOrderBy('b.nombre', 'ASC')
-      .addOrderBy('p.id', 'ASC')
-      .skip((pagina - 1) * limite)
-      .take(limite)
-      .getManyAndCount();
+    const [[filas, total], requiereConfirmacionResidente] = await Promise.all([
+      consulta
+        .orderBy('p.fecha', 'DESC')
+        .addOrderBy('b.nombre', 'ASC')
+        .addOrderBy('p.id', 'ASC')
+        .skip((pagina - 1) * limite)
+        .take(limite)
+        .getManyAndCount(),
+      this.requiereResidente(),
+    ]);
 
-    return { items: filas.map((p) => this.aDetalle(p)), total, pagina, limite, desde, hasta };
+    return { items: filas.map((p) => this.aDetalle(p)), total, pagina, limite, desde, hasta, requiereConfirmacionResidente };
   }
 
   /**

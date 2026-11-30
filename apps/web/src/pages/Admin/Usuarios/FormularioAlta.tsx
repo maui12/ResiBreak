@@ -4,7 +4,6 @@ import { ApiError } from '../../../utils/api';
 import Campo from './Campo';
 import ComboBuscable from './ComboBuscable';
 import Confirmacion from './Confirmacion';
-import { CORREO_BIENVENIDA_HABILITADO } from './importacion.service';
 import {
   crearResidente,
   crearUsuario,
@@ -15,17 +14,16 @@ import {
   normalizar,
   normalizarRut,
 } from './usuarios.service';
-import { NOMBRE_ROL, TIPOS, type TipoUsuario, type VistaUsuario } from './usuarios.types';
+import { TIPOS, type TipoUsuario, type UsuarioCreado } from './usuarios.types';
 
 interface Datos {
   nombre: string;
   rut: string;
   especialidad: string;
   email: string;
-  rol: 'admin' | 'consulta';
 }
 
-const VACIO: Datos = { nombre: '', rut: '', especialidad: '', email: '', rol: 'admin' };
+const VACIO: Datos = { nombre: '', rut: '', especialidad: '', email: '' };
 
 /** Alta manual de un residente, administrador o proveedor, con confirmación final. */
 function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
@@ -37,7 +35,7 @@ function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
   const [confirmando, setConfirmando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [creado, setCreado] = useState<VistaUsuario | null>(null);
+  const [creado, setCreado] = useState<UsuarioCreado | null>(null);
 
   useEffect(() => {
     if (!esResidente) return;
@@ -78,7 +76,8 @@ function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
       const base = { nombre: datos.nombre.trim(), rut: normalizarRut(datos.rut), email: datos.email.trim().toLowerCase() };
       const nuevo = esResidente
         ? await crearResidente({ ...base, especialidad: datos.especialidad.trim() })
-        : await crearUsuario({ ...base, rol: tipo === 'proveedores' ? 'proveedor' : datos.rol });
+        : // Los administradores nuevos tienen acceso total (el rol "consulta" ya no se ofrece).
+          await crearUsuario({ ...base, rol: tipo === 'proveedores' ? 'proveedor' : 'admin' });
       setCreado(nuevo);
       setDatos(VACIO);
     } catch (e) {
@@ -95,12 +94,7 @@ function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
         <p className="importar-exito" role="status">
           Se creó la cuenta de {creado.nombre} ({formatoRut(creado.rut)}).
         </p>
-        {!CORREO_BIENVENIDA_HABILITADO && (
-          <p className="importar-nota">
-            El envío del correo de bienvenida aún no está habilitado: la cuenta quedó sin contraseña. Puedes asignarle
-            una desde «Editar {config.titulo.toLowerCase()}».
-          </p>
-        )}
+        <AvisoBienvenida creado={creado} editar={`/admin/usuarios/${tipo}/${creado.id}`} />
         <div className="importar-acciones">
           <Link className="boton-secundario" to={`/admin/usuarios/${tipo}`}>
             Ver {config.titulo.toLowerCase()}
@@ -150,14 +144,6 @@ function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
             {errores.especialidad && <span className="campo-error">{errores.especialidad}</span>}
           </div>
         )}
-        {tipo === 'administradores' && (
-          <Campo etiqueta="Permisos">
-            <select value={datos.rol} onChange={(e) => cambiar('rol', e.target.value as Datos['rol'])}>
-              <option value="admin">Administrador (acceso total)</option>
-              <option value="consulta">Solo consulta (ve, pero no modifica)</option>
-            </select>
-          </Campo>
-        )}
         <Campo etiqueta="Correo electrónico" error={errores.email}>
           <input
             type="email"
@@ -203,22 +189,43 @@ function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
               </dd>
             </>
           )}
-          {tipo === 'administradores' && (
-            <>
-              <dt>Permisos</dt>
-              <dd>{NOMBRE_ROL[datos.rol]}</dd>
-            </>
-          )}
           <dt>Correo</dt>
           <dd>{datos.email.trim().toLowerCase()}</dd>
         </dl>
         <p className="importar-alerta">
-          Se enviará un correo de bienvenida con la contraseña temporal a <strong>{datos.email.trim().toLowerCase()}</strong>.
+          Se enviará un correo de bienvenida con una contraseña temporal (vence en 7 días) a{' '}
+          <strong>{datos.email.trim().toLowerCase()}</strong>. En su primer ingreso tendrá que elegir una propia.
         </p>
         {especialidadNueva && <p className="importar-nota">Se creará la especialidad nueva «{datos.especialidad}».</p>}
-        {!CORREO_BIENVENIDA_HABILITADO && <p className="importar-nota">Por ahora el envío de correos no está habilitado.</p>}
       </Confirmacion>
     </section>
+  );
+}
+
+/** Resultado del correo de bienvenida después de crear la cuenta. */
+function AvisoBienvenida({ creado, editar }: { creado: UsuarioCreado; editar: string }) {
+  const b = creado.bienvenida;
+  if (!b || b.estado === 'sin-correo') return null;
+  if (!b.correoConfigurado) {
+    return (
+      <p className="importar-alerta" role="alert">
+        ⚠ El envío de correos no está configurado en el servidor: el correo de bienvenida no salió. Configúralo y
+        reenvíalo desde <Link to={editar}>la ficha de la cuenta</Link>.
+      </p>
+    );
+  }
+  if (b.estado === 'fallido') {
+    return (
+      <p className="importar-alerta" role="alert">
+        ⚠ La cuenta se creó, pero no se pudo enviar el correo de bienvenida. Puedes reenviarlo desde{' '}
+        <Link to={editar}>la ficha de la cuenta</Link>.
+      </p>
+    );
+  }
+  return (
+    <p className="importar-nota">
+      Se envió el correo de bienvenida con la contraseña temporal a <strong>{creado.email}</strong>.
+    </p>
   );
 }
 

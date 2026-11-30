@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { Usuario } from '../../src/auth/usuario.entity.js';
 import { AppModule } from '../../src/app.module.js';
 import { Becado } from '../../src/becados/becado.entity.js';
+import { normalizarRut } from '../../src/common/rut.js';
 import { Configuracion } from '../../src/configuracion/configuracion.entity.js';
 import { configurarApp, OPCIONES_APP } from '../../src/configurar-app.js';
 import { Notificacion } from '../../src/notificaciones/notificacion.entity.js';
@@ -34,7 +35,17 @@ export async function limpiarDatos(app: INestApplication) {
   await ds.getRepository(Configuracion).createQueryBuilder().delete().execute();
 }
 
+/**
+ * Las cuentas que crea el admin deben cambiar la contraseña en su primer ingreso (token con cc).
+ * La mayoría de los tests no prueba eso: esto deja la cuenta como si ya la hubiera cambiado.
+ */
+export async function sinCambioObligatorio(app: INestApplication, rut: string) {
+  await app.get(DataSource).getRepository(Usuario).update({ rut: normalizarRut(rut) }, { debeCambiarClave: false });
+}
+
+/** Inicia sesión con una cuenta "lista para usar" (sin el cambio de contraseña obligatorio). */
 export async function login(app: INestApplication, rut: string, password: string): Promise<string> {
+  await sinCambioObligatorio(app, rut);
   const res = await request(app.getHttpServer()).post('/api/auth/login').send({ rut, password });
   if (!res.body.accessToken) throw new Error(`Login falló (${res.status}): ${JSON.stringify(res.body)}`);
   return res.body.accessToken;

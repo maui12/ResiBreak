@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NOMBRES_MESES, periodoActual, rangoDelMes } from '../../../utils/fechas';
 import { formatoNumero, formatoPesos } from '../../../utils/formato';
 import { useCarga } from '../../../utils/useCarga';
-import { PLURAL_COMIDA, obtenerTotales } from '../comun/proveedor.service';
+import { PLURAL_COMIDA, obtenerTotales, type Conciliacion } from '../comun/proveedor.service';
 
 /**
  * Totales del mes por tipo de comida, cada una con su precio, según quién confirmó la entrega:
@@ -55,7 +55,9 @@ function Totales() {
       )}
       {cargando && !error && <p className="proveedor-cargando">Cargando…</p>}
 
-      {datos && (
+      {datos && !datos.requiereConfirmacionResidente && <TotalesSoloProveedor datos={datos} />}
+
+      {datos && datos.requiereConfirmacionResidente && (
         <>
           <section className="proveedor-total-general">
             <span>Conciliado (proveedor y residente)</span>
@@ -125,6 +127,63 @@ function Totales() {
         </>
       )}
     </div>
+  );
+}
+
+/** Método de entrega "solo proveedor": lo entregado por ti es lo que queda respaldado. */
+function TotalesSoloProveedor({ datos }: { datos: Conciliacion }) {
+  return (
+    <>
+      <section className="proveedor-total-general">
+        <span>Entregado por ti</span>
+        <strong>{formatoPesos(datos.total.montoEntregadoProveedor)}</strong>
+        <p>
+          {formatoNumero(datos.total.entregadasProveedor)} de {formatoNumero(datos.total.programadas)} comidas
+        </p>
+      </section>
+
+      <table className="proveedor-tabla">
+        <thead>
+          <tr>
+            <th scope="col">Comida</th>
+            <th scope="col" className="numerico">
+              Pedidas
+            </th>
+            <th scope="col" className="numerico">
+              Entregadas
+            </th>
+            <th scope="col" className="numerico">
+              Monto entregado
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {datos.porTipo.map((t) => (
+            <tr key={t.tipoComida}>
+              <th scope="row">{PLURAL_COMIDA[t.tipoComida]}</th>
+              <td className="numerico">{formatoNumero(t.programadas)}</td>
+              <td className="numerico">
+                <strong>{formatoNumero(t.entregadasProveedor)}</strong>
+              </td>
+              <td className="numerico">
+                <strong>{formatoPesos(t.montoEntregadoProveedor)}</strong>
+                {t.entregadasProveedor > 0 && (
+                  <>
+                    <br />
+                    <small>{formatoPesos(t.montoEntregadoProveedor / t.entregadasProveedor)} c/u</small>
+                  </>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <p className="proveedor-nota">
+        Entregadas: las que confirmaste tú. La administración no pide la confirmación del residente, así que cada comida
+        que marcas como entregada queda como repartida. Cada comida se suma con el precio vigente cuando se pidió.
+      </p>
+    </>
   );
 }
 

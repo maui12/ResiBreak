@@ -11,14 +11,22 @@ import type { CambiarEstadoDto, CrearPedidoDto, ListarPedidosQueryDto } from './
 import { Pedido } from './pedido.entity.js';
 
 /**
- * Estado del reparto según las dos confirmaciones (proveedor y residente):
- * programado = nadie confirmó; parcial = falta alguna; repartido = ambos confirmaron todas las comidas.
+ * Estado del reparto de un día según las confirmaciones y el método de entrega:
+ *  - con confirmación del residente: programado = nadie confirmó; parcial = falta alguna;
+ *    repartido = proveedor y residente confirmaron todas las comidas;
+ *  - sin ella: solo cuenta el proveedor (parcial = entregó algunas de las comidas del día).
  */
 export type EstadoReparto = 'programado' | 'parcial' | 'repartido';
 
-export function estadoReparto(total: number, proveedor: number, residente: number): EstadoReparto {
-  if (proveedor === total && residente === total) return 'repartido';
-  if (proveedor === 0 && residente === 0) return 'programado';
+export function estadoReparto(
+  total: number,
+  proveedor: number,
+  residente: number,
+  requiereConfirmacionResidente = true,
+): EstadoReparto {
+  const res = requiereConfirmacionResidente ? residente : total; // sin exigirla, el residente "no falta"
+  if (proveedor === total && res === total) return 'repartido';
+  if (proveedor === 0 && (requiereConfirmacionResidente ? residente === 0 : true)) return 'programado';
   return 'parcial';
 }
 
@@ -84,7 +92,10 @@ export class PedidosService {
     if (q.hospitalId) qb.andWhere('p.hospitalId = :hospitalId', { hospitalId: q.hospitalId });
     if (q.estado) qb.andWhere('p.estado = :estado', { estado: q.estado });
     else qb.andWhere('p.estado <> :cancelado', { cancelado: 'cancelado' });
-    const filas = await qb.orderBy('p.fecha', 'ASC').addOrderBy('b.nombre', 'ASC').getMany();
+    const [filas, config] = await Promise.all([
+      qb.orderBy('p.fecha', 'ASC').addOrderBy('b.nombre', 'ASC').getMany(),
+      this.configuracion.obtener(),
+    ]);
 
     const PRIORIDAD: Record<EstadoPedido, number> = { pendiente: 3, entregado: 2, cancelado: 1 };
     const grupos = new Map<string, PedidoDelDia>();
@@ -120,7 +131,12 @@ export class PedidosService {
       grupos.set(clave, grupo);
     }
     for (const g of grupos.values()) {
-      g.estadoReparto = estadoReparto(g.comidas.length, g.confirmaciones.proveedor, g.confirmaciones.residente);
+      g.estadoReparto = estadoReparto(
+        g.comidas.length,
+        g.confirmaciones.proveedor,
+        g.confirmaciones.residente,
+        config.requiereConfirmacionResidente,
+      );
     }
     return [...grupos.values()];
   }

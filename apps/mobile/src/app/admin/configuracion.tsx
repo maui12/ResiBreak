@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { mensajeDeError } from '@/api';
 import CampoConfiguracion from '@/components/admin/CampoConfiguracion';
+import MetodoEntrega from '@/components/admin/MetodoEntrega';
 import TiposTurno from '@/components/admin/TiposTurno';
 import EstadoCarga from '@/components/EstadoCarga';
 import ScreenLayout from '@/components/ScreenLayout';
@@ -174,18 +175,6 @@ export default function ConfiguracionScreen() {
                 </View>
               )}
 
-              {cambiosGuardados && (
-                <View style={styles.exito} accessibilityRole="alert">
-                  <Text style={styles.exitoTitulo}>Cambios guardados</Text>
-                  {cambiosGuardados.map((linea) => (
-                    <Text key={linea} style={styles.exitoTexto}>
-                      {linea}
-                    </Text>
-                  ))}
-                  <Text style={styles.exitoNota}>Ya rigen para todo el sistema.</Text>
-                </View>
-              )}
-
               {SECCIONES_CONFIGURACION.map((seccion) => (
                 <View key={seccion.titulo} style={styles.seccion}>
                   <Text style={styles.seccionTitulo} accessibilityRole="header">
@@ -211,6 +200,9 @@ export default function ConfiguracionScreen() {
                   })}
                 </View>
               ))}
+
+              {/* Se guarda solo al elegir (con su propio aviso): no depende del botón "Guardar cambios". */}
+              <MetodoEntrega configuracion={guardada} soloLectura={soloLectura} onGuardada={setGuardada} />
 
               {!soloLectura && (
                 <View style={styles.acciones}>
@@ -267,6 +259,19 @@ export default function ConfiguracionScreen() {
                   >
                     <Text style={styles.botonSecundarioTexto}>Descartar cambios</Text>
                   </Pressable>
+
+                  {/* Abajo, junto a los botones: donde la persona está mirando al guardar. */}
+                  {cambiosGuardados && (
+                    <View style={styles.exito} accessibilityRole="alert">
+                      <Text style={styles.exitoTitulo}>Cambios guardados</Text>
+                      {cambiosGuardados.map((linea) => (
+                        <Text key={linea} style={styles.exitoTexto}>
+                          {linea}
+                        </Text>
+                      ))}
+                      <Text style={styles.exitoNota}>Ya rigen para todo el sistema.</Text>
+                    </View>
+                  )}
                 </View>
               )}
             </>

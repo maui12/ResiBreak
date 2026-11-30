@@ -36,6 +36,8 @@ export interface ReglasAgendamiento {
   /** Primer día permitido según el servidor (hora de Chile), AAAA-MM-DD. */
   primerDiaPermitido: string;
   horaLimite: string;
+  /** Método de entrega: false => no se pide confirmar la recepción (se oculta "Confirmar recepción"). */
+  confirmarRecepcion: boolean;
 }
 
 export interface ComidaPedida {
@@ -117,6 +119,11 @@ export async function obtenerDatosResidente(): Promise<DatosResidente> {
   };
 }
 
+/** Solo las reglas (para el menú: si mostrar "Confirmar recepción"). */
+export async function obtenerReglasResidente(): Promise<ReglasAgendamiento> {
+  return (await api<{ reglas: ReglasAgendamiento }>('/residente/resumen')).reglas;
+}
+
 export async function obtenerDiasDelMes(anio: number, mes: number): Promise<DiaDelMes[]> {
   return (await api<{ dias: DiaDelMes[] }>(`/residente/calendario${consulta({ anio, mes })}`)).dias;
 }
@@ -155,6 +162,8 @@ export interface TotalComidaResidente {
 
 export interface Recepciones {
   hoy: string;
+  /** false => la administración no pide confirmar la recepción (la lista viene vacía). */
+  requiereConfirmacion: boolean;
   diasParaConfirmar: number;
   porConfirmar: ComidaPedida[];
   totales: { desde: string; hasta: string; porTipo: TotalComidaResidente[]; total: Omit<TotalComidaResidente, 'tipoComida'> };

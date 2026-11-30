@@ -60,6 +60,8 @@ export interface TotalComida {
 export interface Conciliacion {
   desde: string;
   hasta: string;
+  /** Método de entrega: false => "conciliadas" son las que entregaste tú (no se pide al residente). */
+  requiereConfirmacionResidente: boolean;
   porTipo: TotalComida[];
   total: Omit<TotalComida, 'tipoComida'>;
 }
@@ -87,6 +89,7 @@ export interface PaginaHistorial {
   limite: number;
   desde: string;
   hasta: string;
+  requiereConfirmacionResidente: boolean;
 }
 
 export function obtenerResumen() {
@@ -94,11 +97,13 @@ export function obtenerResumen() {
 }
 
 export function obtenerPedidosDelDia(fecha?: string, tipoComida?: TipoComida) {
-  return api<{ fecha: string; items: PedidoProveedor[] }>(`/proveedor/pedidos${consulta({ fecha, tipoComida })}`);
+  return api<{ fecha: string; requiereConfirmacionResidente: boolean; items: PedidoProveedor[] }>(
+    `/proveedor/pedidos${consulta({ fecha, tipoComida })}`,
+  );
 }
 
 export function obtenerPendientes(dias = 7) {
-  return api<{ hoy: string; hasta: string; total: number; items: PedidoProveedor[] }>(
+  return api<{ hoy: string; hasta: string; total: number; requiereConfirmacionResidente: boolean; items: PedidoProveedor[] }>(
     `/proveedor/pendientes${consulta({ dias })}`,
   );
 }

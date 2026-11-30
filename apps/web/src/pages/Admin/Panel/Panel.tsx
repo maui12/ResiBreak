@@ -81,9 +81,13 @@ function Panel() {
               <KpiCard
                 etiqueta="Comidas repartidas"
                 valor={formatoNumero(resumen.comidasRepartidas)}
-                detalle={`de ${formatoNumero(resumen.comidasProgramadas)} programadas (${porcentaje}%) · ${formatoNumero(
-                  resumen.comidasParcialmenteRepartidas,
-                )} parcialmente repartidas`}
+                detalle={
+                  resumen.requiereConfirmacionResidente
+                    ? `de ${formatoNumero(resumen.comidasProgramadas)} programadas (${porcentaje}%) · ${formatoNumero(
+                        resumen.comidasParcialmenteRepartidas,
+                      )} parcialmente repartidas`
+                    : `de ${formatoNumero(resumen.comidasProgramadas)} programadas (${porcentaje}%) · entregadas por el proveedor`
+                }
               />
               <KpiCard
                 etiqueta="Becados activos"
@@ -239,7 +243,9 @@ function Panel() {
                   Entregas confirmadas
                 </h2>
                 <p className="panel-tarjeta-nota panel-tarjeta-nota--derecha">
-                  Proveedor: marcadas como entregadas · Residente: confirmadas en su cuenta · Ambos: con las dos
+                  {resumen.requiereConfirmacionResidente
+                    ? 'Proveedor: marcadas como entregadas · Residente: confirmadas en su cuenta · Ambos: con las dos'
+                    : 'Método de entrega: solo proveedor. Una comida queda repartida cuando el proveedor la marca como entregada.'}
                 </p>
               </div>
               <div className="panel-tabla-contenedor">
@@ -250,14 +256,18 @@ function Panel() {
                       <th scope="col" className="panel-tabla-num">
                         Proveedor
                       </th>
+                      {resumen.requiereConfirmacionResidente && (
+                        <>
+                          <th scope="col" className="panel-tabla-num">
+                            Residente
+                          </th>
+                          <th scope="col" className="panel-tabla-num">
+                            Ambos
+                          </th>
+                        </>
+                      )}
                       <th scope="col" className="panel-tabla-num">
-                        Residente
-                      </th>
-                      <th scope="col" className="panel-tabla-num">
-                        Ambos
-                      </th>
-                      <th scope="col" className="panel-tabla-num">
-                        Monto (ambos)
+                        {resumen.requiereConfirmacionResidente ? 'Monto (ambos)' : 'Monto'}
                       </th>
                     </tr>
                   </thead>
@@ -266,8 +276,12 @@ function Panel() {
                       <tr key={fila.tipoComida}>
                         <th scope="row">{NOMBRE_COMIDA[fila.tipoComida]}</th>
                         <td className="panel-tabla-num">{formatoNumero(fila.entregadasProveedor)}</td>
-                        <td className="panel-tabla-num">{formatoNumero(fila.confirmadasResidente)}</td>
-                        <td className="panel-tabla-num">{formatoNumero(fila.conciliadas)}</td>
+                        {resumen.requiereConfirmacionResidente && (
+                          <>
+                            <td className="panel-tabla-num">{formatoNumero(fila.confirmadasResidente)}</td>
+                            <td className="panel-tabla-num">{formatoNumero(fila.conciliadas)}</td>
+                          </>
+                        )}
                         <td className="panel-tabla-num panel-tabla-total">{formatoPesos(fila.montoConciliado)}</td>
                       </tr>
                     ))}
@@ -276,12 +290,16 @@ function Panel() {
                       <td className="panel-tabla-num panel-tabla-total">
                         {formatoNumero(resumen.conciliacion.total.entregadasProveedor)}
                       </td>
-                      <td className="panel-tabla-num panel-tabla-total">
-                        {formatoNumero(resumen.conciliacion.total.confirmadasResidente)}
-                      </td>
-                      <td className="panel-tabla-num panel-tabla-total">
-                        {formatoNumero(resumen.conciliacion.total.conciliadas)}
-                      </td>
+                      {resumen.requiereConfirmacionResidente && (
+                        <>
+                          <td className="panel-tabla-num panel-tabla-total">
+                            {formatoNumero(resumen.conciliacion.total.confirmadasResidente)}
+                          </td>
+                          <td className="panel-tabla-num panel-tabla-total">
+                            {formatoNumero(resumen.conciliacion.total.conciliadas)}
+                          </td>
+                        </>
+                      )}
                       <td className="panel-tabla-num panel-tabla-total">
                         {formatoPesos(resumen.conciliacion.total.montoConciliado)}
                       </td>

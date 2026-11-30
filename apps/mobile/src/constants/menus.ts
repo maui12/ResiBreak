@@ -31,6 +31,9 @@ export const MENU_ADMIN: MenuSidebar = {
   ],
 };
 
+/** Se oculta si la configuración no exige que el residente confirme (ver Sidebar). */
+export const RUTA_CONFIRMAR_RECEPCION = '/becado/confirmarRecepcion';
+
 export const MENU_RESIDENTE: MenuSidebar = {
   marca: 'ResiBreak',
   submarca: 'Portal del residente',
@@ -63,7 +66,7 @@ export const MENU_RESIDENTE: MenuSidebar = {
       titulo: 'Confirmar recepción',
       descripcion: 'Avisa que recibiste tus comidas',
       icono: '✓',
-      ruta: '/becado/confirmarRecepcion',
+      ruta: RUTA_CONFIRMAR_RECEPCION,
     },
   ],
 };

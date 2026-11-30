@@ -12,7 +12,9 @@ import { type DatosRecuperacion, recuperacion } from './plantillas/recuperacion.
  * eso lo decide CORREO_PROVEEDOR (ver correo.config.ts y README.md).
  *
  *   constructor(private readonly correo: CorreoService) {}
- *   await this.correo.enviarInvitacion(usuario.email, { nombre, enlace, venceEnHoras: 72 });
+ *   await this.correo.enviarInvitacion(usuario.email, { nombre, rut, claveTemporal, venceEnDias: 7 });
+ *
+ * Las contraseñas temporales las genera y envía ClavesTemporalesService (src/auth).
  */
 @Injectable()
 export class CorreoService implements OnModuleInit {
@@ -34,7 +36,7 @@ export class CorreoService implements OnModuleInit {
     return this.envio.nombre;
   }
 
-  /** URL pública de la app (para armar enlaces de invitación o recuperación). */
+  /** URL pública de la web (CORREO_URL_APP), para el botón "Ingresar" de los correos. Vacía si no está. */
   get urlApp(): string {
     return (this.config.get<string>('CORREO_URL_APP') ?? '').replace(/\/+$/, '');
   }

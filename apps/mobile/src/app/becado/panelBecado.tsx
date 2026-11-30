@@ -46,8 +46,10 @@ export default function PanelResidenteScreen() {
   const pedidosSemana = (datos?.pedidos ?? []).filter((p) => ultimaFecha !== undefined && p.fecha <= ultimaFecha);
   const totalComidas = pedidosSemana.reduce((total, p) => total + p.comidas.length, 0);
   const proximo = pedidosSemana[0]?.fecha;
-  // Comidas de hoy que el residente aún no confirma haber recibido.
-  const porConfirmarHoy = (pedidoPorFecha.get(claveHoy ?? '')?.comidas ?? []).filter((c) => !c.recibido).length;
+  // Comidas de hoy que el residente aún no confirma haber recibido (solo si la administración lo pide).
+  const porConfirmarHoy = datos?.reglas.confirmarRecepcion
+    ? (pedidoPorFecha.get(claveHoy ?? '')?.comidas ?? []).filter((c) => !c.recibido).length
+    : 0;
 
   const iniciales = (datos?.residente.nombre ?? '')
     .split(' ')

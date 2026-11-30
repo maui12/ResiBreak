@@ -8,10 +8,20 @@ interface Props {
   deshabilitado: boolean;
   onConfirmar: () => void;
   mostrarHospital?: boolean;
+  /** Método de entrega: si se pide la confirmación del residente (si no, no se muestra su sello). */
+  mostrarResidente?: boolean;
 }
 
-/** Una comida a entregar: a quién, qué, dónde y sus dos confirmaciones. */
-function FilaPedido({ pedido: p, confirmable, confirmando, deshabilitado, onConfirmar, mostrarHospital }: Props) {
+/** Una comida a entregar: a quién, qué, dónde y sus confirmaciones. */
+function FilaPedido({
+  pedido: p,
+  confirmable,
+  confirmando,
+  deshabilitado,
+  onConfirmar,
+  mostrarHospital,
+  mostrarResidente = true,
+}: Props) {
   const { proveedor, residente } = p.confirmaciones;
   return (
     <article className={`proveedor-pedido ${proveedor ? 'proveedor-pedido--entregado' : ''}`}>
@@ -25,9 +35,11 @@ function FilaPedido({ pedido: p, confirmable, confirmando, deshabilitado, onConf
           <span className={`proveedor-sello ${proveedor ? 'proveedor-sello--ok' : ''}`}>
             {proveedor ? '✓ Entregado' : 'Sin entregar'}
           </span>
-          <span className={`proveedor-sello ${residente ? 'proveedor-sello--ok' : ''}`}>
-            {residente ? '✓ Residente confirmó' : 'Residente sin confirmar'}
-          </span>
+          {mostrarResidente && (
+            <span className={`proveedor-sello ${residente ? 'proveedor-sello--ok' : ''}`}>
+              {residente ? '✓ Residente confirmó' : 'Residente sin confirmar'}
+            </span>
+          )}
         </div>
       </div>
       {confirmable && !proveedor && (

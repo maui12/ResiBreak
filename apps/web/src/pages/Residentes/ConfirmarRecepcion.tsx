@@ -2,7 +2,7 @@ import { useState } from 'react';
 import EstadoCarga from '../../components/EstadoCarga/EstadoCarga';
 import { mensajeDeError } from '../../services/admin.service';
 import { NOMBRE_COMIDA, PLURAL_COMIDA } from '../../services/comun';
-import { confirmarRecepcion, obtenerRecepciones, type ComidaPedida } from '../../services/residente.service';
+import { confirmarRecepcion, obtenerRecepciones, type ComidaPedida, type Recepciones } from '../../services/residente.service';
 import { NOMBRES_MESES, fechaDesdeClave, formatoFechaLarga } from '../../utils/fechas';
 import { useCarga } from '../../utils/useCarga';
 
@@ -49,7 +49,8 @@ function ConfirmarRecepcion() {
       </header>
 
       <EstadoCarga cargando={cargando} error={error} onReintentar={recargar}>
-        {datos && (
+        {datos && !datos.requiereConfirmacion && <SinConfirmacion datos={datos} mesTexto={mesTexto} />}
+        {datos && datos.requiereConfirmacion && (
           <>
             <p className="aviso-info">
               Cuando recibas cada comida, confírmala aquí. Puedes hacerlo el mismo día o hasta {datos.diasParaConfirmar}{' '}
@@ -143,6 +144,57 @@ function ConfirmarRecepcion() {
         )}
       </EstadoCarga>
     </div>
+  );
+}
+
+/**
+ * Método de entrega "solo proveedor": no hay nada que confirmar (por ejemplo, si llegó aquí con un
+ * enlace guardado). Se explica y se muestran los totales del mes con las entregas del proveedor.
+ */
+function SinConfirmacion({ datos, mesTexto }: { datos: Recepciones; mesTexto: string }) {
+  return (
+    <>
+      <p className="aviso-info">
+        La administración no pide confirmar la recepción: tus comidas quedan registradas como repartidas cuando el
+        proveedor las marca como entregadas. No tienes que hacer nada.
+      </p>
+      <h2 className="res-seccion">Tus comidas de {mesTexto}</h2>
+      <section className="res-tarjeta">
+        <table className="usuarios-tabla">
+          <thead>
+            <tr>
+              <th>Comida</th>
+              <th className="numerico">Pedidas</th>
+              <th className="numerico">Entregadas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {datos.totales.porTipo.map((t) => (
+              <tr key={t.tipoComida}>
+                <td>{PLURAL_COMIDA[t.tipoComida]}</td>
+                <td className="numerico">{t.programadas}</td>
+                <td className="numerico">{t.entregadasProveedor}</td>
+              </tr>
+            ))}
+            <tr>
+              <td>
+                <strong>Total</strong>
+              </td>
+              <td className="numerico">
+                <strong>{datos.totales.total.programadas}</strong>
+              </td>
+              <td className="numerico">
+                <strong>{datos.totales.total.entregadasProveedor}</strong>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="texto-suave res-nota">
+          Pedidas: comidas agendadas en el mes (sin las canceladas). Entregadas: las que el proveedor marcó como
+          entregadas.
+        </p>
+      </section>
+    </>
   );
 }
 

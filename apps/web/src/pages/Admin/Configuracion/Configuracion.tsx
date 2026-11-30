@@ -12,6 +12,7 @@ import { formatoFechaHora } from '../../../utils/fechas';
 import { obtenerRol } from '../../../utils/sesion';
 import { useCarga } from '../../../utils/useCarga';
 import { CAMPOS, SECCIONES, interpretarTexto, mostrarValor, type CampoConfiguracion } from './catalogo';
+import MetodoEntrega from './MetodoEntrega';
 import TiposTurno from './TiposTurno';
 import './Configuracion.css';
 
@@ -119,17 +120,6 @@ function ReglasYCostos({ soloLectura }: { soloLectura: boolean }) {
             <p className="aviso-info">Tu usuario puede ver la configuración, pero solo un administrador puede cambiarla.</p>
           )}
 
-          {cambiosGuardados && (
-            <div className="aviso-ok" role="status">
-              <strong>Cambios guardados.</strong> Ya rigen para todo el sistema.
-              <ul className="config-lista">
-                {cambiosGuardados.map((linea) => (
-                  <li key={linea}>{linea}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
           {SECCIONES.map((seccion) => (
             <fieldset key={seccion.titulo} className="config-tarjeta">
               <legend className="config-leyenda">{seccion.titulo}</legend>
@@ -168,6 +158,9 @@ function ReglasYCostos({ soloLectura }: { soloLectura: boolean }) {
             </fieldset>
           ))}
 
+          {/* Se guarda solo al elegir (con su propio aviso): no depende del botón "Guardar cambios". */}
+          <MetodoEntrega configuracion={guardada} soloLectura={soloLectura} onGuardada={(nueva) => actualizar(() => nueva)} />
+
           {!soloLectura && (
             <div className="config-acciones">
               <button type="submit" className="config-boton config-boton--principal" disabled={!puedeGuardar}>
@@ -197,6 +190,18 @@ function ReglasYCostos({ soloLectura }: { soloLectura: boolean }) {
                   {errorGuardar}
                 </p>
               )}
+            </div>
+          )}
+
+          {/* Abajo, junto al botón Guardar: donde la persona está mirando al guardar. */}
+          {cambiosGuardados && (
+            <div className="aviso-ok" role="status">
+              <strong>Cambios guardados.</strong> Ya rigen para todo el sistema.
+              <ul className="config-lista">
+                {cambiosGuardados.map((linea) => (
+                  <li key={linea}>{linea}</li>
+                ))}
+              </ul>
             </div>
           )}
         </form>

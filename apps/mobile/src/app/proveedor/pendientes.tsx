@@ -19,7 +19,7 @@ const INTERVALO_MS = 60_000;
  * hospital al que hay que llevarla. Los de hoy se confirman aquí mismo al entregarlos.
  */
 export default function PendientesScreen() {
-  const [datos, setDatos] = useState<{ hoy: string; items: PedidoProveedor[] } | null>(null);
+  const [datos, setDatos] = useState<{ hoy: string; items: PedidoProveedor[]; conResidente: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState<number | null>(null);
@@ -32,7 +32,7 @@ export default function PendientesScreen() {
   const cargar = useCallback(async () => {
     try {
       const r = await obtenerPendientes(7);
-      setDatos({ hoy: r.hoy, items: r.items });
+      setDatos({ hoy: r.hoy, items: r.items, conResidente: r.requiereConfirmacionResidente !== false });
       setRecienEntregados([]);
       setError(null);
     } catch (e) {
@@ -157,6 +157,7 @@ export default function PendientesScreen() {
                             confirmando={confirmando === p.id}
                             deshabilitado={confirmando !== null}
                             onConfirmar={() => confirmar(p)}
+                            mostrarResidente={datos.conResidente}
                           />
                         ))}
                       </View>
@@ -166,7 +167,9 @@ export default function PendientesScreen() {
               )}
 
               <Text style={styles.nota}>
-                Solo se confirman entregas del día de hoy. Cada residente confirma también en su cuenta que recibió su comida.
+                {datos.conResidente
+                  ? 'Solo se confirman entregas del día de hoy. Cada residente confirma también en su cuenta que recibió su comida.'
+                  : 'Solo se confirman entregas del día de hoy. Cada comida que marcas como entregada queda como repartida.'}
               </Text>
             </>
           )}

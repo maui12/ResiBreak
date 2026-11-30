@@ -6,7 +6,6 @@ import { mensajeDeError } from '@/api';
 import { Colors, Radios, Spacing } from '@/constants/theme';
 import {
   confirmarResidentes,
-  CORREO_BIENVENIDA_HABILITADO,
   elegirExcel,
   especialidadesNuevas,
   obtenerVistaPrevia,
@@ -88,10 +87,9 @@ export default function ImportarExcel() {
       sinCorreo > 0
         ? `\n\n⚠ ${plural(sinCorreo, 'residente no tiene', 'residentes no tienen')} correo y no ${sinCorreo === 1 ? 'recibirá' : 'recibirán'} el mensaje.`
         : '';
-    const pendiente = CORREO_BIENVENIDA_HABILITADO ? '' : '\n\n(Por ahora el envío de correos no está habilitado.)';
     const ok = await preguntar(
       `¿Agregar ${total}?`,
-      `Se agregarán ${total}${especialidades}. Se enviará un correo a la dirección de cada residente con el mensaje de bienvenida y su clave temporal de primer ingreso.${avisoCorreo}${pendiente}`,
+      `Se agregarán ${total}${especialidades}. Se enviará un correo a la dirección de cada residente con el mensaje de bienvenida y su contraseña temporal de primer ingreso (vence en 7 días).${avisoCorreo}`,
     );
     if (!ok) return;
 
@@ -127,11 +125,18 @@ export default function ImportarExcel() {
             {resultado.sinCorreo === 1 ? 'recibirá' : 'recibirán'} el mensaje de bienvenida hasta que se les registre uno.
           </Text>
         )}
-        {!CORREO_BIENVENIDA_HABILITADO && (
-          <Text style={e.nota}>
-            El envío del correo de bienvenida aún no está habilitado: las cuentas quedaron creadas, pero sin contraseña.
-          </Text>
-        )}
+        {resultado.correosEnProceso > 0 &&
+          (resultado.correoConfigurado ? (
+            <Text style={e.nota}>
+              Se están enviando {plural(resultado.correosEnProceso, 'correo', 'correos')} de bienvenida con la contraseña
+              temporal (puede tardar unos minutos). Si alguien no lo recibe, puedes reenviarlo desde su ficha en Residentes.
+            </Text>
+          ) : (
+            <Text style={e.alerta}>
+              ⚠ El envío de correos no está configurado en el servidor: los residentes no recibirán la bienvenida.
+              Configúralo y luego reenvía el correo desde la ficha de cada residente.
+            </Text>
+          ))}
         <View style={e.acciones}>
           <Boton texto="Ver residentes" secundario onPress={() => router.replace('/admin/usuarios/residentes')} />
           <Boton texto="Cargar otro archivo" onPress={reiniciar} />
@@ -145,7 +150,7 @@ export default function ImportarExcel() {
     return (
       <Tarjeta titulo="Cargar desde Excel">
         <Text style={e.nota}>
-          Elige el Excel con los residentes. Se usan las columnas NOMBRE, RUT y ESPECIALIDAD (y CORREO, si viene); las
+          Elige el Excel con los residentes. Se usan las columnas NOMBRE, RUT y ESPECIALIDAD (y CORREOS PERSONALES o CORREO, si viene); las
           demás se ignoran. Nada se guarda hasta que confirmes.
         </Text>
         <Pressable
@@ -182,7 +187,7 @@ export default function ImportarExcel() {
 
         {!vista.tieneColumnaCorreo ? (
           <Text style={e.alerta}>
-            ⚠ El archivo no trae la columna CORREO: los residentes se ingresarán sin correo y no recibirán el mensaje de
+            ⚠ El archivo no trae una columna de correo (CORREOS PERSONALES o CORREO): los residentes se ingresarán sin correo y no recibirán el mensaje de
             bienvenida.
           </Text>
         ) : (

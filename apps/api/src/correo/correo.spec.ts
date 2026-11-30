@@ -26,20 +26,34 @@ describe('plantillas de correo', () => {
     expect(enlaceSeguro('javascript:alert(1)')).toBe('#');
   });
 
-  it('la invitación escapa el nombre y lleva el enlace en HTML y en texto plano', () => {
-    const c = invitacion({ nombre: '<script>x</script>', enlace: 'https://app.resibreak.cl/activar/abc', venceEnHoras: 72 });
+  it('la bienvenida escapa el nombre y lleva RUT, contraseña temporal y enlace en HTML y texto plano', () => {
+    const c = invitacion({
+      nombre: '<script>x</script>',
+      rut: '12.345.678-5',
+      claveTemporal: 'ABCDE-FGH23',
+      venceEnDias: 7,
+      enlace: 'https://app.resibreak.cl/login',
+    });
     expect(c.asunto).toBe('Te damos la bienvenida a ResiBreak');
     expect(c.html).not.toContain('<script>');
     expect(c.html).toContain('&lt;script&gt;');
-    expect(c.html).toContain('href="https://app.resibreak.cl/activar/abc"');
-    expect(c.texto).toContain('https://app.resibreak.cl/activar/abc');
-    expect(c.texto).toContain('72 horas');
+    expect(c.html).toContain('ABCDE-FGH23');
+    expect(c.html).toContain('href="https://app.resibreak.cl/login"');
+    expect(c.texto).toContain('RUT: 12.345.678-5');
+    expect(c.texto).toContain('Contraseña temporal: ABCDE-FGH23');
+    expect(c.texto).toContain('7 días');
   });
 
-  it('la recuperación indica el vencimiento y nunca incluye una contraseña', () => {
-    const c = recuperacion({ nombre: 'Ana', enlace: 'https://app.resibreak.cl/restablecer/xyz', venceEnMinutos: 30 });
-    expect(c.texto).toContain('30 minutos');
-    expect(c.html.toLowerCase()).not.toMatch(/tu contraseña es/);
+  it('sin CORREO_URL_APP la bienvenida no muestra el botón', () => {
+    const c = invitacion({ nombre: 'Ana', rut: '1-9', claveTemporal: 'X', venceEnDias: 7 });
+    expect(c.html).not.toContain('href=');
+  });
+
+  it('la recuperación lleva la contraseña temporal y su vencimiento', () => {
+    const c = recuperacion({ nombre: 'Ana', claveTemporal: 'KLMNP-QRS45', venceEnMinutos: 60 });
+    expect(c.html).toContain('KLMNP-QRS45');
+    expect(c.texto).toContain('60 minutos');
+    expect(c.texto).toContain('tu contraseña actual sigue funcionando');
   });
 });
 
@@ -74,7 +88,7 @@ describe('CorreoService', () => {
   it('envía con la implementación activa', async () => {
     const memoria = new MemoriaEnvio();
     const correo = new CorreoService(memoria, config);
-    await correo.enviarInvitacion('ana@ucn.cl', { nombre: 'Ana', enlace: 'https://x.cl/a', venceEnHoras: 48 });
+    await correo.enviarInvitacion('ana@ucn.cl', { nombre: 'Ana', rut: '1-9', claveTemporal: 'ABCDE-FGH23', venceEnDias: 7 });
     expect(memoria.enviados).toHaveLength(1);
     expect(memoria.enviados[0]).toMatchObject({ para: 'ana@ucn.cl', asunto: 'Te damos la bienvenida a ResiBreak' });
   });

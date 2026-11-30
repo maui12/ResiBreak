@@ -3,7 +3,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { Usuario } from '../src/auth/usuario.entity.js';
 import { Rol } from '../src/common/roles.js';
-import { crearApp, limpiarDatos, login } from './helpers/app.js';
+import { crearApp, limpiarDatos, login, sinCambioObligatorio } from './helpers/app.js';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
@@ -134,6 +134,7 @@ describe('Auth (e2e)', () => {
 
   it('SEGURIDAD: el rol consulta lee pero no escribe (403)', async () => {
     await crearUsuario('8.765.432-K', Rol.CONSULTA);
+    await sinCambioObligatorio(app, '8765432-K');
     const consulta = (await loginDesdeOtraIp('8765432-K', 'clave-de-prueba-123').expect(200)).body.accessToken;
     await http().get('/api/calendario').query({ anio: 2026, mes: 11 }).auth(consulta, { type: 'bearer' }).expect(200);
     await http().post('/api/hospitales').auth(consulta, { type: 'bearer' }).send({ nombre: 'X' }).expect(403);

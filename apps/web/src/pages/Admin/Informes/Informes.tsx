@@ -38,6 +38,8 @@ function Informes() {
   );
 
   const lista = filas ?? [];
+  /** Método de entrega: sin confirmación del residente no se muestran las columnas "Recibidas" ni "Ambos". */
+  const conResidente = lista[0]?.requiereConfirmacionResidente ?? true;
   const conPedidos = lista.filter((h) => h.comidas > 0 || h.turnos > 0);
   const sinPedidos = lista.filter((h) => h.comidas === 0 && h.turnos === 0);
   const total = lista.reduce(
@@ -84,8 +86,8 @@ function Informes() {
                       <th className="numerico">Turnos</th>
                       <th className="numerico">Comidas</th>
                       <th className="numerico">Entregadas</th>
-                      <th className="numerico">Recibidas</th>
-                      <th className="numerico">Ambos</th>
+                      {conResidente && <th className="numerico">Recibidas</th>}
+                      {conResidente && <th className="numerico">Ambos</th>}
                       <th className="numerico">Monto</th>
                     </tr>
                   </thead>
@@ -96,8 +98,8 @@ function Informes() {
                         <td className="numerico">{formatoNumero(h.turnos)}</td>
                         <td className="numerico">{formatoNumero(h.comidas)}</td>
                         <td className="numerico">{formatoNumero(h.entregadas)}</td>
-                        <td className="numerico">{formatoNumero(h.recibidas)}</td>
-                        <td className="numerico">{formatoNumero(h.conciliadas)}</td>
+                        {conResidente && <td className="numerico">{formatoNumero(h.recibidas)}</td>}
+                        {conResidente && <td className="numerico">{formatoNumero(h.conciliadas)}</td>}
                         <td className="numerico fuerte">{formatoPesos(h.monto)}</td>
                       </tr>
                     ))}
@@ -107,8 +109,8 @@ function Informes() {
                         <td className="numerico">{formatoNumero(total.turnos)}</td>
                         <td className="numerico">{formatoNumero(total.comidas)}</td>
                         <td className="numerico">{formatoNumero(total.entregadas)}</td>
-                        <td className="numerico">{formatoNumero(total.recibidas)}</td>
-                        <td className="numerico">{formatoNumero(total.conciliadas)}</td>
+                        {conResidente && <td className="numerico">{formatoNumero(total.recibidas)}</td>}
+                        {conResidente && <td className="numerico">{formatoNumero(total.conciliadas)}</td>}
                         <td className="numerico">{formatoPesos(total.monto)}</td>
                       </tr>
                     )}
@@ -121,8 +123,8 @@ function Informes() {
                 <div key={h.hospital}>
                   <h2 className="informes-seccion-titulo informes-seccion-titulo--segunda">Hospital {h.hospital}</h2>
                   <p className="informes-nota">
-                    {formatoNumero(h.turnos)} turnos · {formatoNumero(h.comidas)} comidas · Confirmado por ambos:{' '}
-                    {formatoPesos(h.montoConciliado)}
+                    {formatoNumero(h.turnos)} turnos · {formatoNumero(h.comidas)} comidas ·{' '}
+                    {conResidente ? 'Confirmado por ambos' : 'Entregado'}: {formatoPesos(h.montoConciliado)}
                   </p>
                   <div className="informes-tabla-scroll">
                     <table className="informes-tabla">
@@ -131,8 +133,8 @@ function Informes() {
                           <th>Comida</th>
                           <th className="numerico">Pedidas</th>
                           <th className="numerico">Entregadas</th>
-                          <th className="numerico">Recibidas</th>
-                          <th className="numerico">Ambos</th>
+                          {conResidente && <th className="numerico">Recibidas</th>}
+                          {conResidente && <th className="numerico">Ambos</th>}
                           <th className="numerico">Monto</th>
                         </tr>
                       </thead>
@@ -144,8 +146,8 @@ function Informes() {
                               <td className="fuerte">{NOMBRE_COMIDA[t.tipoComida]}</td>
                               <td className="numerico">{formatoNumero(t.programadas)}</td>
                               <td className="numerico">{formatoNumero(t.entregadasProveedor)}</td>
-                              <td className="numerico">{formatoNumero(t.confirmadasResidente)}</td>
-                              <td className="numerico">{formatoNumero(t.conciliadas)}</td>
+                              {conResidente && <td className="numerico">{formatoNumero(t.confirmadasResidente)}</td>}
+                              {conResidente && <td className="numerico">{formatoNumero(t.conciliadas)}</td>}
                               <td className="numerico fuerte">{formatoPesos(t.montoProgramado)}</td>
                             </tr>
                           ))}
@@ -153,8 +155,8 @@ function Informes() {
                           <td>Total</td>
                           <td className="numerico">{formatoNumero(h.comidas)}</td>
                           <td className="numerico">{formatoNumero(h.entregadas)}</td>
-                          <td className="numerico">{formatoNumero(h.recibidas)}</td>
-                          <td className="numerico">{formatoNumero(h.conciliadas)}</td>
+                          {conResidente && <td className="numerico">{formatoNumero(h.recibidas)}</td>}
+                          {conResidente && <td className="numerico">{formatoNumero(h.conciliadas)}</td>}
                           <td className="numerico">{formatoPesos(h.monto)}</td>
                         </tr>
                       </tbody>
@@ -219,12 +221,16 @@ function Informes() {
 
           {filas && !errorRango && (
             <>
-              <section className="informes-tarjeta" aria-label="Confirmado por ambos">
-                <h2 className="informes-lateral-titulo">Entregado y confirmado por ambos</h2>
+              <section className="informes-tarjeta" aria-label="Monto repartido">
+                <h2 className="informes-lateral-titulo">
+                  {conResidente ? 'Entregado y confirmado por ambos' : 'Entregado por el proveedor'}
+                </h2>
                 <p className="informes-destacado">{formatoPesos(total.montoConciliado)}</p>
                 <p className="informes-nota">
-                  {formatoNumero(total.conciliadas)} de {formatoNumero(total.comidas)} comidas con la confirmación del
-                  proveedor y del residente.
+                  {formatoNumero(total.conciliadas)} de {formatoNumero(total.comidas)} comidas{' '}
+                  {conResidente
+                    ? 'con la confirmación del proveedor y del residente.'
+                    : 'marcadas como entregadas (método de entrega: solo proveedor).'}
                 </p>
               </section>
 

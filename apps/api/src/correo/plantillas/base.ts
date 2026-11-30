@@ -61,6 +61,10 @@ export function boton(texto: string, url: string): string {
 </td></tr></table>`;
 }
 
+/** Código o contraseña temporal, grande y en letra monoespaciada para copiarlo sin confundir caracteres. */
+export const codigo = (texto: string) =>
+  `<p style="margin:0 0 16px;"><span style="display:inline-block;padding:10px 18px;border:1px solid #d5dbe3;border-radius:8px;background:#f3f5f8;font-family:'Courier New',Courier,monospace;font-size:22px;font-weight:bold;letter-spacing:3px;color:${AZUL};">${escapar(texto)}</span></p>`;
+
 /** Nota pequeña en gris (ej. "si no fuiste tú, ignora este correo"). */
 export const nota = (html: string) => `<p style="margin:14px 0 0;color:${GRIS};font-size:13px;">${html}</p>`;
 

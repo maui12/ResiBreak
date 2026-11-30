@@ -13,6 +13,9 @@ import { cerrarSesion, obtenerToken } from './sesion';
  */
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000/api';
 
+/** Igual que en la API (apps/api/src/auth/jwt-auth.guard.ts). */
+const MENSAJE_DEBE_CAMBIAR_CLAVE = 'Debes cambiar tu contraseña antes de continuar.';
+
 export type TipoDia = 'normal' | '24h';
 
 export interface DiaCalendario {
@@ -108,6 +111,10 @@ export async function peticion<T>(ruta: string, opciones: OpcionesPeticion = {})
     if (respuesta.status === 401 && token) {
       cerrarSesion();
       router.replace('/login');
+    }
+    // Entró con una contraseña temporal y todavía no elige una propia (ver SoloRoles).
+    if (respuesta.status === 403 && mensajeDelServidor(cuerpoError) === MENSAJE_DEBE_CAMBIAR_CLAVE) {
+      router.replace('/cambiarClave');
     }
 
     const mensaje =

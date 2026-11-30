@@ -4,7 +4,8 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { Becado } from '../src/becados/becado.entity.js';
 import { Rol } from '../src/common/roles.js';
-import { crearApp, limpiarDatos, login } from './helpers/app.js';
+import { Pedido } from '../src/pedidos/pedido.entity.js';
+import { crearApp, limpiarDatos, login, sinCambioObligatorio } from './helpers/app.js';
 
 describe('Administrar usuarios (e2e)', () => {
   let app: INestApplication;
@@ -120,5 +121,52 @@ describe('Administrar usuarios (e2e)', () => {
     const tokenMarta = (await entrar('33.333.333-3', 'clave-temporal-123').expect(200)).body.accessToken;
     await http().get('/api/usuarios').auth(tokenMarta, { type: 'bearer' }).expect(403);
     await http().post('/api/usuarios/residentes').auth(tokenMarta, { type: 'bearer' }).send({}).expect(403);
+  });
+
+  it('eliminar una cuenta: se borra el acceso, pero sus pedidos siguen a su nombre', async () => {
+    const ds = app.get(DataSource);
+    const residentes = (await comoAdmin(http().get('/api/usuarios?tipo=residentes'))).body as {
+      id: number;
+      rut: string;
+      becadoId: number;
+    }[];
+    const rosa = residentes.find((u) => u.rut === '22222222-2')!;
+    const [hospital] = (await comoAdmin(http().get('/api/hospitales'))).body as { id: number }[];
+    const pedido = await ds.getRepository(Pedido).save({
+      becadoId: rosa.becadoId,
+      hospitalId: hospital.id,
+      fecha: '2026-11-02',
+      tipoComida: 'almuerzo',
+      valorUnitario: 6500,
+      estado: 'entregado',
+    });
+
+    await comoAdmin(http().delete(`/api/usuarios/${rosa.id}`)).expect(204);
+    await comoAdmin(http().get(`/api/usuarios/${rosa.id}`)).expect(404);
+    await entrar('22.222.222-2', 'cualquier-clave-123').expect(401);
+
+    // La ficha queda desactivada (no aparece como becado activo) y el pedido sigue a su nombre.
+    expect(await ds.getRepository(Becado).findOneByOrFail({ id: rosa.becadoId })).toMatchObject({ nombre: 'Rosa Díaz', activo: false });
+    const reparto = await comoAdmin(http().get('/api/pedidos').query({ anio: 2026, mes: 11 })).expect(200);
+    expect(reparto.body).toContainEqual(expect.objectContaining({ becado: 'Rosa Díaz', fecha: pedido.fecha }));
+
+    await comoAdmin(http().delete(`/api/usuarios/${rosa.id}`)).expect(404);
+  });
+
+  it('SEGURIDAD: no se elimina la propia cuenta; solo el admin elimina', async () => {
+    const admins = (await comoAdmin(http().get('/api/usuarios?tipo=administradores'))).body as { id: number; rut: string }[];
+    const yo = admins.find((u) => u.rut === '11111111-1')!;
+    const carla = admins.find((u) => u.rut === '15555555-6')!;
+    const res = await comoAdmin(http().delete(`/api/usuarios/${yo.id}`)).expect(400);
+    expect(res.body.message).toBe('No puedes eliminar tu propia cuenta');
+
+    const proveedor = (await comoAdmin(http().get('/api/usuarios?tipo=proveedores'))).body[0] as { id: number };
+    await sinCambioObligatorio(app, '9876543-3');
+    await comoAdmin(http().patch(`/api/usuarios/${proveedor.id}`)).send({ password: 'clave-proveedor-12' }).expect(200);
+    await sinCambioObligatorio(app, '9876543-3');
+    const tokenProveedor = (await entrar('9.876.543-3', 'clave-proveedor-12').expect(200)).body.accessToken;
+    await http().delete(`/api/usuarios/${carla.id}`).auth(tokenProveedor, { type: 'bearer' }).expect(403);
+
+    await comoAdmin(http().delete(`/api/usuarios/${carla.id}`)).expect(204);
   });
 });

@@ -227,6 +227,56 @@
   opacity: 0.6;
 }
 
+/* Enlace o botón secundario bajo el botón principal ("¿Olvidaste tu contraseña?", "Volver"). */
+.login-enlace {
+  align-self: center;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--nt-celeste);
+  font-family: var(--font-family);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.login-enlace:hover {
+  background: var(--nt-celeste-fondo);
+  text-decoration: underline;
+}
+
+.login-enlace:focus-visible {
+  outline: 2px solid var(--nt-celeste);
+}
+
+/* El botón principal usado como enlace (<Link>). */
+.login-submit--enlace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.login-exito {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--nt-celeste);
+  border-radius: 6px;
+  background: var(--nt-celeste-fondo);
+  color: #fff;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.login-ayuda {
+  margin: -6px 0 0;
+  color: var(--nt-texto-suave);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 .login-footer {
   margin: 0;
   color: var(--nt-texto-suave);

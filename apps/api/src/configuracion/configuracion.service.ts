@@ -18,11 +18,14 @@ export class ConfiguracionService {
 
   /** Cambia solo los campos enviados. Rige desde ya para todo el sistema. */
   async actualizar(dto: ActualizarConfiguracionDto, usuarioId?: number): Promise<Configuracion> {
-    const campos = Object.keys(dto).filter((k) => dto[k as keyof ActualizarConfiguracionDto] !== undefined);
+    // El DTO trae TODAS sus propiedades (las no enviadas valen undefined): solo se copian las enviadas,
+    // o la respuesta volvería con esos campos vacíos.
+    const cambios = Object.fromEntries(Object.entries(dto).filter(([, valor]) => valor !== undefined));
+    const campos = Object.keys(cambios);
     if (campos.length === 0) throw new BadRequestException('No hay cambios que guardar');
 
     const actual = await this.obtener();
-    const guardada = await this.repo.save(Object.assign(actual, dto));
+    const guardada = await this.repo.save(Object.assign(actual, cambios));
     this.logger.log(`Configuración actualizada por usuario ${usuarioId ?? '?'}: ${campos.join(', ')}`);
     return guardada;
   }

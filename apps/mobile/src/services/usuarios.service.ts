@@ -19,16 +19,27 @@ export interface VistaUsuario {
   hospitalId: number | null;
   /** Todavía no tiene contraseña (espera el correo de bienvenida o que el admin le asigne una). */
   sinClave: boolean;
+  /** Último correo de bienvenida enviado (null = nunca). */
+  bienvenidaEnviadaEn: string | null;
   ultimoLoginEn: string | null;
   creadoEn: string;
 }
+
+/** Cómo le fue al correo de bienvenida al crear la cuenta. */
+export interface EstadoBienvenida {
+  estado: 'enviado' | 'fallido' | 'sin-correo';
+  /** false => el servidor no tiene configurado el envío de correos. */
+  correoConfigurado: boolean;
+}
+
+export type UsuarioCreado = VistaUsuario & { bienvenida: EstadoBienvenida | null };
 
 export const TIPOS: Record<TipoUsuario, { titulo: string; singular: string; descripcion: string; icono: string }> = {
   residentes: { titulo: 'Residentes', singular: 'residente', descripcion: 'Becados que agendan sus comidas.', icono: '♙' },
   administradores: {
     titulo: 'Administradores',
     singular: 'administrador',
-    descripcion: 'Gestionan la app. Incluye cuentas de solo consulta.',
+    descripcion: 'Gestionan la app, con acceso total.',
     icono: '⚙',
   },
   proveedores: { titulo: 'Proveedores', singular: 'proveedor', descripcion: 'Preparan y entregan las comidas.', icono: '▤' },
@@ -57,11 +68,17 @@ export const obtenerUsuario = (id: number) => peticion<VistaUsuario>(`/usuarios/
 /** Especialidades existentes (de los becados y de los tipos de turno), sin repetir. */
 export const listarEspecialidades = () => peticion<string[]>('/turnos-disponibles/especialidades');
 
+/** Crea la ficha y la cuenta, y envía el correo de bienvenida con la contraseña temporal. */
 export const crearResidente = (datos: { nombre: string; rut: string; especialidad: string; email: string }) =>
-  peticion<VistaUsuario>('/usuarios/residentes', { metodo: 'POST', cuerpo: datos });
+  peticion<UsuarioCreado>('/usuarios/residentes', { metodo: 'POST', cuerpo: datos });
 
+/** Sin contraseña: la API envía el correo de bienvenida con una contraseña temporal. */
 export const crearUsuario = (datos: { rol: 'admin' | 'consulta' | 'proveedor'; nombre: string; rut: string; email: string }) =>
-  peticion<VistaUsuario>('/usuarios', { metodo: 'POST', cuerpo: datos });
+  peticion<UsuarioCreado>('/usuarios', { metodo: 'POST', cuerpo: datos });
+
+/** Envía (o reenvía) el correo de bienvenida con una contraseña temporal nueva (vence en 7 días). */
+export const enviarBienvenida = (id: number) =>
+  peticion<VistaUsuario & { correoConfigurado: boolean }>(`/usuarios/${id}/bienvenida`, { metodo: 'POST' });
 
 export interface CambiosUsuario {
   nombre?: string;
@@ -71,6 +88,9 @@ export interface CambiosUsuario {
   activo?: boolean;
   password?: string;
 }
+
+/** Elimina la cuenta. Sus pedidos y registros anteriores se conservan a su nombre (la ficha queda desactivada). */
+export const eliminarUsuario = (id: number) => peticion<void>(`/usuarios/${id}`, { metodo: 'DELETE' });
 
 export const actualizarUsuario = (id: number, cambios: CambiosUsuario) =>
   peticion<VistaUsuario>(`/usuarios/${id}`, { metodo: 'PATCH', cuerpo: cambios });

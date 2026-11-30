@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
+import { ClavesTemporalesService } from '../auth/claves-temporales.service.js';
 import { crearResidentes, unificarEspecialidades } from '../auth/residentes.js';
 import { Usuario } from '../auth/usuario.entity.js';
 import { Becado } from '../becados/becado.entity.js';
@@ -44,6 +45,7 @@ export class ImportacionService {
     @InjectRepository(Usuario) private readonly usuarios: Repository<Usuario>,
     @InjectDataSource() private readonly ds: DataSource,
     private readonly turnosDisponibles: TurnosDisponiblesService,
+    private readonly claves: ClavesTemporalesService,
   ) {}
 
   /** Paso 1: lee el Excel y lo compara con la BD. No guarda nada. */
@@ -132,8 +134,10 @@ export class ImportacionService {
   /**
    * Paso 2: crea las fichas (becados) y las cuentas de residente, todo o nada.
    * Vuelve a validar contra la BD: la lista viene del cliente y pudo cambiar desde la vista previa.
-   * Las cuentas quedan sin contraseña (CLAVE_PENDIENTE) y con debeCambiarClave=true: la clave
-   * temporal llegará con el correo de bienvenida (pendiente, ver README.md).
+   * Las cuentas quedan sin contraseña (CLAVE_PENDIENTE) y con debeCambiarClave=true. A las que tienen
+   * correo se les envía la bienvenida con una contraseña temporal, en segundo plano (no se espera:
+   * con muchos residentes tardaría minutos). Los envíos fallidos quedan en el log y el admin puede
+   * reenviarlos desde "Editar usuario".
    */
   async confirmar(dto: ConfirmarImportacionDto) {
     const repetidos = (valores: string[]) => [...new Set(valores.filter((v, i) => valores.indexOf(v) !== i))];
@@ -147,17 +151,20 @@ export class ImportacionService {
       dto.residentes.map((r) => ({ rut: r.rut, nombre: r.nombre, especialidad: r.especialidad, correo: r.correo ?? null })),
       await this.turnosDisponibles.especialidades(),
     );
-    const creados = (await this.ds.transaction((m) => crearResidentes(m, residentes))).map(
-      ({ usuarioId: _usuarioId, ...r }) => r,
-    );
+    const conCuenta = await this.ds.transaction((m) => crearResidentes(m, residentes));
+    const conCorreo = conCuenta.filter((r) => r.correo).map((r) => r.usuarioId);
+    this.claves.bienvenidaEnSegundoPlano(conCorreo);
 
-    const sinCorreo = creados.filter((r) => !r.correo).length;
+    const creados = conCuenta.map(({ usuarioId: _usuarioId, ...r }) => r);
+    const sinCorreo = creados.length - conCorreo.length;
     this.logger.log(`Importación desde Excel: ${creados.length} residentes creados (${sinCorreo} sin correo)`);
     return {
       creados: creados.length,
       sinCorreo,
-      /** El correo de bienvenida todavía no se envía (ver README.md de importacion). */
-      correosEnviados: 0,
+      /** Correos de bienvenida que se están enviando en segundo plano. */
+      correosEnProceso: conCorreo.length,
+      /** false => CORREO_PROVEEDOR no está configurado: los correos no salen. */
+      correoConfigurado: this.claves.correoConfigurado,
       residentes: creados,
     };
   }

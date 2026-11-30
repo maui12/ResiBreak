@@ -3,8 +3,6 @@ import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { mensajeDeError } from '@/api';
-import ChipSeleccion from '@/components/admin/ChipSeleccion';
-import { CORREO_BIENVENIDA_HABILITADO } from '@/services/importacion.service';
 import {
   crearResidente,
   crearUsuario,
@@ -12,12 +10,11 @@ import {
   esRutValido,
   formatoRut,
   listarEspecialidades,
-  NOMBRE_ROL,
   normalizar,
   normalizarRut,
   TIPOS,
   type TipoUsuario,
-  type VistaUsuario,
+  type UsuarioCreado,
 } from '@/services/usuarios.service';
 import { preguntar } from '@/utils/confirmar';
 
@@ -30,10 +27,31 @@ interface Datos {
   rut: string;
   especialidad: string;
   email: string;
-  rol: 'admin' | 'consulta';
 }
 
-const VACIO: Datos = { nombre: '', rut: '', especialidad: '', email: '', rol: 'admin' };
+const VACIO: Datos = { nombre: '', rut: '', especialidad: '', email: '' };
+
+/** Resultado del correo de bienvenida después de crear la cuenta. */
+function AvisoBienvenida({ creado }: { creado: UsuarioCreado }) {
+  const b = creado.bienvenida;
+  if (!b || b.estado === 'sin-correo') return null;
+  if (!b.correoConfigurado) {
+    return (
+      <Text style={e.alerta}>
+        ⚠ El envío de correos no está configurado en el servidor: el correo de bienvenida no salió. Configúralo y
+        reenvíalo desde la ficha de la cuenta.
+      </Text>
+    );
+  }
+  if (b.estado === 'fallido') {
+    return (
+      <Text style={e.alerta}>
+        ⚠ La cuenta se creó, pero no se pudo enviar el correo de bienvenida. Puedes reenviarlo desde la ficha de la cuenta.
+      </Text>
+    );
+  }
+  return <Text style={e.nota}>Se envió el correo de bienvenida con la contraseña temporal a {creado.email}.</Text>;
+}
 
 /** Alta manual de un residente, administrador o proveedor, con confirmación final. */
 export default function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
@@ -44,7 +62,7 @@ export default function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
   const [especialidades, setEspecialidades] = useState<string[]>([]);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [creado, setCreado] = useState<VistaUsuario | null>(null);
+  const [creado, setCreado] = useState<UsuarioCreado | null>(null);
 
   useEffect(() => {
     if (!esResidente) return;
@@ -78,13 +96,12 @@ export default function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
       `Nombre: ${datos.nombre.trim()}`,
       `RUT: ${formatoRut(rut)}`,
       ...(esResidente ? [`Especialidad: ${datos.especialidad.trim()}${nueva ? ' (nueva)' : ''}`] : []),
-      ...(tipo === 'administradores' ? [`Permisos: ${NOMBRE_ROL[datos.rol]}`] : []),
       `Correo: ${email}`,
     ];
     const ok = await preguntar(
       `¿Agregar este ${config.singular}?`,
-      `${lineas.join('\n')}\n\nSe enviará un correo de bienvenida con la contraseña temporal a ${email}.` +
-        (CORREO_BIENVENIDA_HABILITADO ? '' : '\n\n(Por ahora el envío de correos no está habilitado.)'),
+      `${lineas.join('\n')}\n\nSe enviará un correo de bienvenida con una contraseña temporal (vence en 7 días) a ${email}. ` +
+        'En su primer ingreso tendrá que elegir una propia.',
     );
     if (!ok) return;
 
@@ -94,7 +111,8 @@ export default function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
       setCreado(
         esResidente
           ? await crearResidente({ ...base, especialidad: datos.especialidad.trim() })
-          : await crearUsuario({ ...base, rol: tipo === 'proveedores' ? 'proveedor' : datos.rol }),
+          : // Los administradores nuevos tienen acceso total (el rol "consulta" ya no se ofrece).
+            await crearUsuario({ ...base, rol: tipo === 'proveedores' ? 'proveedor' : 'admin' }),
       );
       setDatos(VACIO);
     } catch (err) {
@@ -110,12 +128,7 @@ export default function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
         <Text style={e.exito} accessibilityLiveRegion="polite">
           Se creó la cuenta de {creado.nombre} ({formatoRut(creado.rut)}).
         </Text>
-        {!CORREO_BIENVENIDA_HABILITADO && (
-          <Text style={e.nota}>
-            El envío del correo de bienvenida aún no está habilitado: la cuenta quedó sin contraseña. Puedes asignarle una
-            desde «Editar {config.titulo.toLowerCase()}».
-          </Text>
-        )}
+        <AvisoBienvenida creado={creado} />
         <View style={e.acciones}>
           <Boton
             texto={`Ver ${config.titulo.toLowerCase()}`}
@@ -159,19 +172,6 @@ export default function FormularioAlta({ tipo }: { tipo: TipoUsuario }) {
           placeholder="Busca o crea una especialidad"
           error={errores.especialidad}
         />
-      )}
-      {tipo === 'administradores' && (
-        <View style={{ gap: 6 }}>
-          <Text style={e.etiquetaCampo}>Permisos</Text>
-          <View style={e.chips}>
-            <ChipSeleccion etiqueta="Administrador" seleccionado={datos.rol === 'admin'} onPress={() => cambiar('rol', 'admin')} />
-            <ChipSeleccion
-              etiqueta="Solo consulta"
-              seleccionado={datos.rol === 'consulta'}
-              onPress={() => cambiar('rol', 'consulta')}
-            />
-          </View>
-        </View>
       )}
       <Campo
         etiqueta="Correo electrónico"

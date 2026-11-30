@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import type { Rol } from '../../utils/roles';
 import { rutaInicial } from '../../utils/roles';
-import { haySesion, obtenerRol } from '../../utils/sesion';
+import { debeCambiarClave, haySesion, obtenerRol } from '../../utils/sesion';
 
 interface Props {
   /** Roles que pueden entrar. */
@@ -20,6 +20,8 @@ function RutaProtegida({ roles, children }: Props) {
   const rol = obtenerRol();
 
   if (!haySesion() || !rol) return <Navigate to="/login" replace state={{ desde: ubicacion.pathname }} />;
+  // Entró con una contraseña temporal: primero debe elegir una propia (el backend tampoco deja seguir).
+  if (debeCambiarClave()) return <Navigate to="/cambiar-clave" replace />;
   if (!roles.includes(rol)) return <Navigate to={rutaInicial(rol) ?? '/login'} replace />;
 
   return <>{children ?? <Outlet />}</>;

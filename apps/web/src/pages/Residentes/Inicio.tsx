@@ -20,7 +20,10 @@ function Inicio() {
   const semana = (datos?.pedidos ?? []).filter((p) => ultima !== undefined && p.fecha <= ultima);
   const totalComidas = semana.reduce((t, p) => t + p.comidas.length, 0);
   const proximo = semana[0]?.fecha;
-  const porConfirmarHoy = (pedidoPorFecha.get(hoy ?? '')?.comidas ?? []).filter((c) => !c.recibido).length;
+  // Solo si la administración pide confirmar la recepción (método de entrega).
+  const porConfirmarHoy = datos?.reglas.confirmarRecepcion
+    ? (pedidoPorFecha.get(hoy ?? '')?.comidas ?? []).filter((c) => !c.recibido).length
+    : 0;
 
   return (
     <div className="res-pagina">

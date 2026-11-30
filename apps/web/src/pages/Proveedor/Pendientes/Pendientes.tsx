@@ -189,6 +189,7 @@ function Pendientes() {
                           confirmando={confirmando === p.id}
                           deshabilitado={confirmando !== null}
                           onConfirmar={() => void confirmar(p)}
+                          mostrarResidente={datos?.requiereConfirmacionResidente ?? true}
                         />
                       ))}
                     </div>

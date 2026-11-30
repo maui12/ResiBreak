@@ -15,9 +15,20 @@ export interface VistaUsuario {
   hospitalId: number | null;
   /** Todavía no tiene contraseña (espera el correo de bienvenida o que el admin le asigne una). */
   sinClave: boolean;
+  /** Último correo de bienvenida enviado (null = nunca). */
+  bienvenidaEnviadaEn: string | null;
   ultimoLoginEn: string | null;
   creadoEn: string;
 }
+
+/** Cómo le fue al correo de bienvenida al crear la cuenta. */
+export interface EstadoBienvenida {
+  estado: 'enviado' | 'fallido' | 'sin-correo';
+  /** false => el servidor no tiene configurado el envío de correos. */
+  correoConfigurado: boolean;
+}
+
+export type UsuarioCreado = VistaUsuario & { bienvenida: EstadoBienvenida | null };
 
 export interface ConfigTipo {
   titulo: string;
@@ -34,7 +45,7 @@ export const TIPOS: Record<TipoUsuario, ConfigTipo> = {
   administradores: {
     titulo: 'Administradores',
     singular: 'administrador',
-    descripcion: 'Gestionan la app. Incluye cuentas de solo consulta.',
+    descripcion: 'Gestionan la app, con acceso total.',
   },
   proveedores: {
     titulo: 'Proveedores',

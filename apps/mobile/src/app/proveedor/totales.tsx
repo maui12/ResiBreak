@@ -73,11 +73,14 @@ export default function TotalesScreen() {
             <>
               {/* Total general */}
               <View style={styles.totalGeneral}>
-                <Text style={styles.totalEtiqueta}>Conciliado (proveedor y residente)</Text>
+                <Text style={styles.totalEtiqueta}>
+                  {datos.requiereConfirmacionResidente ? 'Conciliado (proveedor y residente)' : 'Entregado por ti'}
+                </Text>
                 <Text style={styles.totalMonto}>{clp(datos.total.montoConciliado)}</Text>
                 <Text style={styles.totalDetalle}>
-                  {datos.total.conciliadas} de {datos.total.programadas} comidas · entregado por ti:{' '}
-                  {clp(datos.total.montoEntregadoProveedor)}
+                  {datos.requiereConfirmacionResidente
+                    ? `${datos.total.conciliadas} de ${datos.total.programadas} comidas · entregado por ti: ${clp(datos.total.montoEntregadoProveedor)}`
+                    : `${datos.total.entregadasProveedor} de ${datos.total.programadas} comidas`}
                 </Text>
               </View>
 
@@ -90,9 +93,15 @@ export default function TotalesScreen() {
                   </View>
                   <View style={styles.cifras}>
                     <Cifra valor={t.programadas} etiqueta="Pedidas" />
-                    <Cifra valor={t.entregadasProveedor} etiqueta="Entregadas" />
-                    <Cifra valor={t.confirmadasResidente} etiqueta="Recibidas" />
-                    <Cifra valor={t.conciliadas} etiqueta="Conciliadas" destacada />
+                    {datos.requiereConfirmacionResidente ? (
+                      <>
+                        <Cifra valor={t.entregadasProveedor} etiqueta="Entregadas" />
+                        <Cifra valor={t.confirmadasResidente} etiqueta="Recibidas" />
+                        <Cifra valor={t.conciliadas} etiqueta="Conciliadas" destacada />
+                      </>
+                    ) : (
+                      <Cifra valor={t.entregadasProveedor} etiqueta="Entregadas" destacada />
+                    )}
                   </View>
                   {t.conciliadas > 0 && (
                     <Text style={styles.precio}>Precio promedio: {clp(t.montoConciliado / t.conciliadas)} c/u</Text>
@@ -107,8 +116,9 @@ export default function TotalesScreen() {
               ))}
 
               <Text style={styles.nota}>
-                Entregadas: las que confirmaste tú. Recibidas: las que confirmó cada residente en su cuenta. Conciliadas:
-                las que tienen las dos confirmaciones. Cada comida se suma con el precio vigente cuando se pidió.
+                {datos.requiereConfirmacionResidente
+                  ? 'Entregadas: las que confirmaste tú. Recibidas: las que confirmó cada residente en su cuenta. Conciliadas: las que tienen las dos confirmaciones. Cada comida se suma con el precio vigente cuando se pidió.'
+                  : 'Entregadas: las que confirmaste tú. La administración no pide la confirmación del residente, así que cada comida que marcas como entregada queda como repartida. Cada comida se suma con el precio vigente cuando se pidió.'}
               </Text>
             </>
           )}

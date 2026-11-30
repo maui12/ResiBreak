@@ -94,6 +94,8 @@ export default function PanelAdminScreen() {
   );
   const porcentajeRepartido =
     datos && datos.comidasProgramadas > 0 ? Math.round((datos.comidasRepartidas / datos.comidasProgramadas) * 100) : 0;
+  /** Método de entrega: sin confirmación del residente no se muestran sus columnas. */
+  const conResidente = datos?.requiereConfirmacionResidente ?? true;
 
   return (
     <ScreenLayout titulo="Panel principal" subtitulo="Métricas de pedidos y becados" menu={MENU_ADMIN}>
@@ -116,9 +118,13 @@ export default function PanelAdminScreen() {
                 <Kpi
                   etiqueta="Comidas repartidas"
                   valor={formatoNumero(datos.comidasRepartidas)}
-                  detalle={`de ${formatoNumero(datos.comidasProgramadas)} programadas (${porcentajeRepartido}%) · ${formatoNumero(
-                    datos.comidasParcialmenteRepartidas,
-                  )} parcialmente repartidas`}
+                  detalle={
+                    datos.requiereConfirmacionResidente
+                      ? `de ${formatoNumero(datos.comidasProgramadas)} programadas (${porcentajeRepartido}%) · ${formatoNumero(
+                          datos.comidasParcialmenteRepartidas,
+                        )} parcialmente repartidas`
+                      : `de ${formatoNumero(datos.comidasProgramadas)} programadas (${porcentajeRepartido}%) · entregadas por el proveedor`
+                  }
                 />
                 <Kpi
                   etiqueta="Becados activos"
@@ -218,16 +224,19 @@ export default function PanelAdminScreen() {
                     Entregas confirmadas
                   </Text>
                   <Text style={styles.tarjetaNota}>
-                    Proveedor: marcadas como entregadas. Residente: confirmadas en su cuenta. Ambos: con las dos confirmaciones
-                    (el monto suma cada comida con su precio).
+                    {conResidente
+                      ? 'Proveedor: marcadas como entregadas. Residente: confirmadas en su cuenta. Ambos: con las dos confirmaciones (el monto suma cada comida con su precio).'
+                      : 'Método de entrega: solo proveedor. Una comida queda repartida cuando el proveedor la marca como entregada (el monto suma cada comida con su precio).'}
                   </Text>
 
                   <View style={styles.tabla}>
                     <View style={[styles.tablaFila, styles.tablaCabecera]}>
                       <Text style={[styles.tablaCelda, styles.tablaCabeceraTexto, styles.tablaRubro]}>Comida</Text>
                       <Text style={[styles.tablaCelda, styles.tablaCabeceraTexto, styles.tablaNumero]}>Proveedor</Text>
-                      <Text style={[styles.tablaCelda, styles.tablaCabeceraTexto, styles.tablaNumero]}>Residente</Text>
-                      <Text style={[styles.tablaCelda, styles.tablaCabeceraTexto, styles.tablaNumero]}>Ambos</Text>
+                      {conResidente && (
+                        <Text style={[styles.tablaCelda, styles.tablaCabeceraTexto, styles.tablaNumero]}>Residente</Text>
+                      )}
+                      {conResidente && <Text style={[styles.tablaCelda, styles.tablaCabeceraTexto, styles.tablaNumero]}>Ambos</Text>}
                       <Text style={[styles.tablaCelda, styles.tablaCabeceraTexto, styles.tablaNumero]}>Monto</Text>
                     </View>
                     {datos.conciliacion.porTipo.map((fila) => (
@@ -239,8 +248,10 @@ export default function PanelAdminScreen() {
                       >
                         <Text style={[styles.tablaCelda, styles.tablaRubro]}>{NOMBRE_COMIDA[fila.tipoComida]}</Text>
                         <Text style={[styles.tablaCelda, styles.tablaNumero]}>{formatoNumero(fila.entregadasProveedor)}</Text>
-                        <Text style={[styles.tablaCelda, styles.tablaNumero]}>{formatoNumero(fila.confirmadasResidente)}</Text>
-                        <Text style={[styles.tablaCelda, styles.tablaNumero]}>{formatoNumero(fila.conciliadas)}</Text>
+                        {conResidente && (
+                          <Text style={[styles.tablaCelda, styles.tablaNumero]}>{formatoNumero(fila.confirmadasResidente)}</Text>
+                        )}
+                        {conResidente && <Text style={[styles.tablaCelda, styles.tablaNumero]}>{formatoNumero(fila.conciliadas)}</Text>}
                         <Text style={[styles.tablaCelda, styles.tablaNumero]}>{formatoPesos(fila.montoConciliado)}</Text>
                       </View>
                     ))}
@@ -249,12 +260,16 @@ export default function PanelAdminScreen() {
                       <Text style={[styles.tablaCelda, styles.tablaNumero, styles.tablaTotalTexto]}>
                         {formatoNumero(datos.conciliacion.total.entregadasProveedor)}
                       </Text>
-                      <Text style={[styles.tablaCelda, styles.tablaNumero, styles.tablaTotalTexto]}>
-                        {formatoNumero(datos.conciliacion.total.confirmadasResidente)}
-                      </Text>
-                      <Text style={[styles.tablaCelda, styles.tablaNumero, styles.tablaTotalTexto]}>
-                        {formatoNumero(datos.conciliacion.total.conciliadas)}
-                      </Text>
+                      {conResidente && (
+                        <Text style={[styles.tablaCelda, styles.tablaNumero, styles.tablaTotalTexto]}>
+                          {formatoNumero(datos.conciliacion.total.confirmadasResidente)}
+                        </Text>
+                      )}
+                      {conResidente && (
+                        <Text style={[styles.tablaCelda, styles.tablaNumero, styles.tablaTotalTexto]}>
+                          {formatoNumero(datos.conciliacion.total.conciliadas)}
+                        </Text>
+                      )}
                       <Text style={[styles.tablaCelda, styles.tablaNumero, styles.tablaTotalTexto]}>
                         {formatoPesos(datos.conciliacion.total.montoConciliado)}
                       </Text>

@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class ActualizarConfiguracionDto {
   @IsOptional() @IsInt() @Min(1) @Max(31)
@@ -22,4 +22,8 @@ export class ActualizarConfiguracionDto {
 
   @IsOptional() @IsInt() @Min(0) @Max(1_000_000)
   costoCena?: number;
+
+  /** true = el residente también debe confirmar la recepción; false = basta la marca del proveedor. */
+  @IsOptional() @IsBoolean()
+  requiereConfirmacionResidente?: boolean;
 }

@@ -79,12 +79,22 @@ export default function ConfirmarRecepcionScreen() {
   const pendientes = (datos?.porConfirmar ?? []).filter((c) => !recienConfirmadas.includes(c.id));
   const dias = [...new Set((datos?.porConfirmar ?? []).map((c) => c.fecha))].sort().reverse();
   const mesTexto = datos ? `${NOMBRES_MESES[Number(datos.hoy.slice(5, 7)) - 1]} ${datos.hoy.slice(0, 4)}` : '';
+  /** Método de entrega: false => la administración no pide confirmar (se explica y se muestran las entregas). */
+  const conConfirmacion = datos?.requiereConfirmacion !== false;
 
   return (
     <ScreenLayout titulo="Confirmar recepción" subtitulo="Avisa que recibiste tus comidas" menu={MENU_RESIDENTE}>
       <View style={styles.contenido}>
         <EstadoCarga cargando={!datos && !error} error={!datos ? error : null} onReintentar={() => void cargar()}>
-          {datos && (
+          {datos && !conConfirmacion && (
+            <View style={styles.aviso}>
+              <Text style={styles.avisoTexto}>
+                La administración no pide confirmar la recepción: tus comidas quedan registradas como repartidas cuando el
+                proveedor las marca como entregadas. No tienes que hacer nada.
+              </Text>
+            </View>
+          )}
+          {datos && conConfirmacion && (
             <>
               <View style={styles.aviso}>
                 <Text style={styles.avisoTexto}>
@@ -147,7 +157,10 @@ export default function ConfirmarRecepcionScreen() {
                   </View>
                 ))
               )}
-
+            </>
+          )}
+          {datos && (
+            <>
               <Text style={styles.seccion} accessibilityRole="header">
                 Tus comidas de {mesTexto}
               </Text>
@@ -155,23 +168,27 @@ export default function ConfirmarRecepcionScreen() {
                 <View style={[styles.filaTabla, styles.cabeceraTabla]}>
                   <Text style={[styles.celda, styles.celdaNombre, styles.cabeceraTexto]}>Comida</Text>
                   <Text style={[styles.celda, styles.cabeceraTexto]}>Pedidas</Text>
-                  <Text style={[styles.celda, styles.cabeceraTexto]}>Recibidas</Text>
+                  <Text style={[styles.celda, styles.cabeceraTexto]}>{conConfirmacion ? 'Recibidas' : 'Entregadas'}</Text>
                 </View>
                 {datos.totales.porTipo.map((t) => (
                   <View key={t.tipoComida} style={styles.filaTabla}>
                     <Text style={[styles.celda, styles.celdaNombre]}>{PLURAL[t.tipoComida]}</Text>
                     <Text style={styles.celda}>{t.programadas}</Text>
-                    <Text style={styles.celda}>{t.confirmadasResidente}</Text>
+                    <Text style={styles.celda}>{conConfirmacion ? t.confirmadasResidente : t.entregadasProveedor}</Text>
                   </View>
                 ))}
                 <View style={[styles.filaTabla, styles.filaTotal]}>
                   <Text style={[styles.celda, styles.celdaNombre, styles.negrita]}>Total</Text>
                   <Text style={[styles.celda, styles.negrita]}>{datos.totales.total.programadas}</Text>
-                  <Text style={[styles.celda, styles.negrita]}>{datos.totales.total.confirmadasResidente}</Text>
+                  <Text style={[styles.celda, styles.negrita]}>
+                    {conConfirmacion ? datos.totales.total.confirmadasResidente : datos.totales.total.entregadasProveedor}
+                  </Text>
                 </View>
               </View>
               <Text style={styles.nota}>
-                Pedidas: comidas agendadas en el mes (sin las canceladas). Recibidas: las que confirmaste aquí.
+                {conConfirmacion
+                  ? 'Pedidas: comidas agendadas en el mes (sin las canceladas). Recibidas: las que confirmaste aquí.'
+                  : 'Pedidas: comidas agendadas en el mes (sin las canceladas). Entregadas: las que el proveedor marcó como entregadas.'}
               </Text>
             </>
           )}

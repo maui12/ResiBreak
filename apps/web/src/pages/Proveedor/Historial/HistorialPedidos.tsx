@@ -154,7 +154,7 @@ function HistorialPedidos() {
                 <th scope="col">Becado</th>
                 <th scope="col">Hospital</th>
                 <th scope="col">Estado</th>
-                <th scope="col">Residente</th>
+                {datos.requiereConfirmacionResidente && <th scope="col">Residente</th>}
               </tr>
             </thead>
             <tbody>
@@ -177,7 +177,7 @@ function HistorialPedidos() {
                       {NOMBRE_ESTADO[p.estado]}
                     </span>
                   </td>
-                  <td>{p.confirmaciones?.residente ? '✓ Confirmó' : '—'}</td>
+                  {datos.requiereConfirmacionResidente && <td>{p.confirmaciones?.residente ? '✓ Confirmó' : '—'}</td>}
                 </tr>
               ))}
             </tbody>
