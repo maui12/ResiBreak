@@ -76,11 +76,16 @@ export class BecadosService {
     return this.repo.save({ ...becado, ...dto });
   }
 
-  /** No se borra: se desactiva (y su cuenta también), así el historial se conserva. */
+  /**
+   * No se borra: se desactiva (y su cuenta también), así el historial se conserva. Se revocan sus
+   * sesiones abiertas (versionToken + 1) y todo va en una transacción.
+   */
   async desactivar(id: number) {
     await this.obtener(id);
-    await this.repo.update({ id }, { activo: false });
-    await this.usuarios.update({ becadoId: id }, { activo: false });
+    await this.repo.manager.transaction(async (m) => {
+      await m.update(Becado, { id }, { activo: false });
+      await m.update(Usuario, { becadoId: id }, { activo: false, versionToken: () => '"versionToken" + 1' });
+    });
   }
 }
 

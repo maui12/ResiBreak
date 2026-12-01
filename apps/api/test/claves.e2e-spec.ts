@@ -91,8 +91,8 @@ describe('Contraseñas temporales y cambio de contraseña (e2e)', () => {
     const nuevo = await entrar('9876543-3', 'mi-clave-nueva-123').expect(200);
     expect(nuevo.body.debeCambiarClave).toBe(false);
 
-    // El token temporal viejo ya no permite cambiarla sin la contraseña actual.
-    await cambiar(tokenTemporal, { claveNueva: 'otra-clave-nueva-123' }).expect(400);
+    // El token temporal viejo quedó revocado al cambiar la contraseña.
+    await cambiar(tokenTemporal, { claveNueva: 'otra-clave-nueva-123' }).expect(401);
   });
 
   it('cambiar la contraseña desde el menú exige la actual y una distinta', async () => {

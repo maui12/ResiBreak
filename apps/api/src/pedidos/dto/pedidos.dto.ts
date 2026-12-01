@@ -20,7 +20,10 @@ export class CrearPedidoDto {
   hospitalId: number;
 }
 
-/** Marca como Repartido/Programado todas las comidas de un becado en un día. */
+/**
+ * Corrección de administración: marca como entregadas (o vuelve a pendientes) todas las comidas no
+ * canceladas de un becado en un día. Para cancelar se usa el flujo del residente (libera el turno y avisa).
+ */
 export class CambiarEstadoDto {
   @IsInt() @Min(1)
   becadoId: number;
@@ -28,8 +31,8 @@ export class CambiarEstadoDto {
   @FechaISO()
   fecha: string;
 
-  @IsIn([...ESTADOS_PEDIDO])
-  estado: EstadoPedido;
+  @IsIn(['pendiente', 'entregado'], { message: 'estado debe ser "pendiente" o "entregado"' })
+  estado: Exclude<EstadoPedido, 'cancelado'>;
 }
 
 export class ListarPedidosQueryDto extends MesQueryDto {

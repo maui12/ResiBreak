@@ -142,6 +142,8 @@ export class AuthService implements OnModuleInit {
       throw new BadRequestException('La contraseña nueva debe ser distinta de la actual');
     }
 
+    // Se sube la versión de sesión: las demás sesiones abiertas (por ejemplo, una robada) dejan de servir.
+    const versionToken = usuario.versionToken + 1;
     await this.usuarios.update(usuario.id, {
       passwordHash: await bcrypt.hash(dto.claveNueva, 12),
       debeCambiarClave: false,
@@ -149,9 +151,10 @@ export class AuthService implements OnModuleInit {
       claveTemporalVence: null,
       intentosFallidos: 0,
       bloqueadoHasta: null,
+      versionToken,
     });
-    this.logger.log(`Contraseña cambiada (usuario id=${usuario.id})`);
-    return this.sesion(usuario, false);
+    this.logger.log(`Contraseña cambiada (usuario id=${usuario.id}); sesiones anteriores revocadas`);
+    return this.sesion({ ...usuario, versionToken }, false);
   }
 
   /** "Mi cuenta": los datos de la propia cuenta (nunca el hash de la contraseña). */
@@ -201,6 +204,7 @@ export class AuthService implements OnModuleInit {
       rol: usuario.rol,
       becadoId: usuario.becadoId,
       hospitalId: usuario.hospitalId,
+      v: usuario.versionToken,
       ...(debeCambiarClave ? { cc: true as const } : {}),
     };
     const accessToken = await this.jwt.signAsync(payload);

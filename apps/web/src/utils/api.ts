@@ -30,6 +30,12 @@ function mensajeSegunEstado(status: number, datos: unknown): string {
   return `El servidor respondió con un error (${status}).`;
 }
 
+/**
+ * Tiempo máximo de espera por respuesta. Sin esto, una red caída o un servidor colgado dejan la
+ * pantalla "Cargando…" para siempre. 30 s cubre el arranque en frío de un servidor dormido.
+ */
+const TIEMPO_MAXIMO_MS = 30_000;
+
 export async function api<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
   const token = obtenerToken();
   const headers = new Headers(opciones.headers);
@@ -40,8 +46,15 @@ export async function api<T>(ruta: string, opciones: RequestInit = {}): Promise<
 
   let respuesta: Response;
   try {
-    respuesta = await fetch(`${API_URL}${ruta}`, { ...opciones, headers });
-  } catch {
+    respuesta = await fetch(`${API_URL}${ruta}`, {
+      ...opciones,
+      headers,
+      signal: opciones.signal ?? AbortSignal.timeout(TIEMPO_MAXIMO_MS),
+    });
+  } catch (e) {
+    if (e instanceof DOMException && (e.name === 'TimeoutError' || e.name === 'AbortError')) {
+      throw new ApiError(0, 'El servidor tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.');
+    }
     throw new ApiError(0, 'No se pudo conectar con el servidor');
   }
 

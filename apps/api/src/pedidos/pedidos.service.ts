@@ -141,9 +141,28 @@ export class PedidosService {
     return [...grupos.values()];
   }
 
-  async cambiarEstado(dto: CambiarEstadoDto) {
-    const r = await this.repo.update({ becadoId: dto.becadoId, fecha: dto.fecha }, { estado: dto.estado });
-    if (!r.affected) throw new NotFoundException('No hay pedidos para ese becado y fecha');
+  /**
+   * Corrección de administración. Respeta las mismas reglas que la entrega del proveedor: "entregado"
+   * registra cuándo y quién; volver a "pendiente" limpia esos datos. Nunca toca las canceladas.
+   */
+  async cambiarEstado(dto: CambiarEstadoDto, usuarioId: number) {
+    const r =
+      dto.estado === 'entregado'
+        ? await this.repo.update(
+            { becadoId: dto.becadoId, fecha: dto.fecha, estado: 'pendiente' },
+            { estado: 'entregado', entregadoEn: new Date(), entregadoPorId: usuarioId },
+          )
+        : await this.repo.update(
+            { becadoId: dto.becadoId, fecha: dto.fecha, estado: 'entregado' },
+            { estado: 'pendiente', entregadoEn: null, entregadoPorId: null },
+          );
+    if (!r.affected) {
+      throw new NotFoundException(
+        dto.estado === 'entregado'
+          ? 'No hay comidas pendientes para ese becado y fecha'
+          : 'No hay comidas entregadas para ese becado y fecha',
+      );
+    }
   }
 
   async eliminar(id: number) {

@@ -50,7 +50,7 @@ services:
   # mandarle nada a nadie. Bandeja en http://localhost:8025 · ver apps/api/src/correo/README.md.
   #   docker compose -f apps/docker-compose.yml --profile correo up -d mailpit
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.34.0 # versión fija: "latest" puede cambiar sin aviso
     profiles: [correo]
     ports:
       - "127.0.0.1:1025:1025" # SMTP (la API se conecta aquí)

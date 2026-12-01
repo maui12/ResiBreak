@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { Usuario } from '../src/auth/usuario.entity.js';
@@ -141,6 +142,64 @@ describe('Auth (e2e)', () => {
     await http().post('/api/calendario/feriados').auth(consulta, { type: 'bearer' }).send({}).expect(403);
     await http().post('/api/calendario/feriados/cargar').query({ anio: 2027 }).auth(consulta, { type: 'bearer' }).expect(403);
     await http().delete('/api/pedidos/1').auth(consulta, { type: 'bearer' }).expect(403);
+  });
+
+  describe('SEGURIDAD: revocación de sesiones', () => {
+    const CLAVE = 'clave-de-prueba-123';
+    const sesionDe = async (rut: string, rol: Rol) => {
+      await crearUsuario(rut, rol, CLAVE);
+      await sinCambioObligatorio(app, rut);
+      return (await loginDesdeOtraIp(rut, CLAVE).expect(200)).body.accessToken as string;
+    };
+    const conToken = (token: string) => http().get('/api/calendario').query({ anio: 2026, mes: 11 }).auth(token, { type: 'bearer' });
+
+    it('al desactivar la cuenta, su token deja de servir (y no revive al reactivarla)', async () => {
+      const token = await sesionDe('10.000.000-8', Rol.CONSULTA);
+      await conToken(token).expect(200);
+      const u = await usuarioPorRut('10000000-8');
+      await http().patch(`/api/usuarios/${u.id}`).auth(admin, { type: 'bearer' }).send({ activo: false }).expect(200);
+      const res = await conToken(token).expect(401);
+      expect(res.body.message).toBe('Tu sesión ya no es válida. Vuelve a iniciar sesión.');
+      await http().patch(`/api/usuarios/${u.id}`).auth(admin, { type: 'bearer' }).send({ activo: true }).expect(200);
+      await conToken(token).expect(401);
+    });
+
+    it('al eliminar la cuenta o cambiarle el rol, su token deja de servir', async () => {
+      const eliminado = await sesionDe('13.000.000-2', Rol.CONSULTA);
+      const u = await usuarioPorRut('13000000-2');
+      await http().delete(`/api/usuarios/${u.id}`).auth(admin, { type: 'bearer' }).expect(204);
+      await conToken(eliminado).expect(401);
+
+      const degradado = await sesionDe('14.000.000-0', Rol.ADMIN);
+      await http().get('/api/usuarios').auth(degradado, { type: 'bearer' }).expect(200);
+      const d = await usuarioPorRut('14000000-0');
+      await http().patch(`/api/usuarios/${d.id}`).auth(admin, { type: 'bearer' }).send({ rol: Rol.CONSULTA }).expect(200);
+      await http().get('/api/usuarios').auth(degradado, { type: 'bearer' }).expect(401);
+    });
+
+    it('al cambiar la contraseña se cierran las otras sesiones; la nueva sigue funcionando', async () => {
+      const otra = await sesionDe('15.000.000-9', Rol.CONSULTA);
+      const actual = (await loginDesdeOtraIp('15000000-9', CLAVE).expect(200)).body.accessToken as string;
+      const res = await http()
+        .post('/api/auth/cambiar-clave')
+        .auth(actual, { type: 'bearer' })
+        .send({ claveActual: CLAVE, claveNueva: 'clave-nueva-larga-1' })
+        .expect(200);
+      await conToken(otra).expect(401);
+      await conToken(actual).expect(401);
+      await conToken(res.body.accessToken).expect(200);
+    });
+
+    it('un token antiguo sin versión sigue sirviendo mientras la cuenta no cambie', async () => {
+      const u = await usuarioPorRut('11111111-1');
+      const antiguo = await app.get(JwtService).signAsync({ sub: u.id, rol: u.rol, becadoId: null, hospitalId: null });
+      await conToken(antiguo).expect(200);
+    });
+  });
+
+  it('el health check revisa también la base de datos', async () => {
+    const res = await http().get('/api/health').expect(200);
+    expect(res.body).toEqual({ status: 'ok', baseDeDatos: 'ok' });
   });
 
   it('las rutas llevan el prefijo /api y la API responde con helmet', async () => {
