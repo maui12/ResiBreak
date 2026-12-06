@@ -13,6 +13,9 @@ import { cerrarSesion, obtenerToken } from './sesion';
  */
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000/api';
 
+/** Tiempo máximo de espera por respuesta (30 s cubre el arranque en frío de un servidor dormido). */
+const TIEMPO_MAXIMO_MS = 30_000;
+
 /** Igual que en la API (apps/api/src/auth/jwt-auth.guard.ts). */
 const MENSAJE_DEBE_CAMBIAR_CLAVE = 'Debes cambiar tu contraseña antes de continuar.';
 
@@ -93,15 +96,24 @@ export async function peticion<T>(ruta: string, opciones: OpcionesPeticion = {})
   const esFormulario = typeof FormData !== 'undefined' && cuerpo instanceof FormData;
   if (cuerpo !== undefined && !esFormulario) cabeceras['Content-Type'] = 'application/json';
 
+  // Sin tiempo máximo, una red caída o un servidor colgado dejan la pantalla cargando para siempre.
+  const control = new AbortController();
+  const temporizador = setTimeout(() => control.abort(), TIEMPO_MAXIMO_MS);
   let respuesta: Response;
   try {
     respuesta = await fetch(url, {
       method: metodo,
       headers: cabeceras,
       body: esFormulario ? cuerpo : cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
+      signal: control.signal,
     });
   } catch {
-      throw new ApiError(0, `No se pudo conectar con ${API_URL}. Revisa que la API esté corriendo y que sea alcanzable desde este dispositivo.`);
+    if (control.signal.aborted) {
+      throw new ApiError(0, 'El servidor tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.');
+    }
+    throw new ApiError(0, `No se pudo conectar con ${API_URL}. Revisa que la API esté corriendo y que sea alcanzable desde este dispositivo.`);
+  } finally {
+    clearTimeout(temporizador);
   }
 
   if (!respuesta.ok) {

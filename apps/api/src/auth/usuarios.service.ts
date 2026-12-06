@@ -150,6 +150,11 @@ export class UsuariosService {
       cambios.intentosFallidos = 0;
       cambios.bloqueadoHasta = null;
     }
+    // Revoca las sesiones abiertas si cambia algo que afecta el acceso: contraseña, rol o desactivación.
+    // (Si se reactiva después, los tokens viejos ya no reviven.)
+    if (dto.password || (dto.rol !== undefined && dto.rol !== u.rol) || (dto.activo === false && u.activo)) {
+      cambios.versionToken = u.versionToken + 1;
+    }
 
     // En residentes, nombre, especialidad y activo también van en la ficha.
     const cambiosFicha: Partial<Becado> = {};

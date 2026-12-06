@@ -17,6 +17,8 @@ FROM base AS web
 COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile --filter web...
 COPY apps/web apps/web
+# Los logos (UCN y FAMED) están en apps/shared y la web los importa desde ahí.
+COPY apps/shared apps/shared
 ENV VITE_API_URL=/api
 RUN pnpm --filter web build
 
@@ -35,6 +37,7 @@ RUN pnpm exec expo export --platform web --output-dir dist \
 # 3. Imagen final: solo nginx y archivos estáticos.
 FROM nginx:1.27-alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/nginx-seguridad.conf /etc/nginx/snippets/seguridad.conf
 COPY --from=web /repo/apps/web/dist /usr/share/nginx/html
 COPY --from=app /repo/apps/mobile/dist /usr/share/nginx/app
 EXPOSE 80

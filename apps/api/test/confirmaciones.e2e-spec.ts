@@ -267,6 +267,35 @@ describe('Confirmaciones de entrega (e2e)', () => {
       await http().patch(`/api/residente/pedidos/${ids.anaAlmuerzoHoy}/recibido`).auth(ana, { type: 'bearer' }).expect(400);
     });
 
+    it('PATCH /pedidos/estado (corrección de administración) respeta las reglas de entrega', async () => {
+      const repo = app.get(DataSource).getRepository(Pedido);
+      const manana = sumarDias(hoy, 1);
+      const betoId = (await repo.findOneByOrFail({ id: ids.betoOnceManana })).becadoId;
+      const estado = (cuerpo: object) =>
+        http().patch('/api/pedidos/estado').auth(admin, { type: 'bearer' }).send({ becadoId: betoId, fecha: manana, ...cuerpo });
+
+      await estado({ estado: 'cancelado' }).expect(400); // cancelar es del flujo del residente
+      await estado({ estado: 'entregado' }).expect(204);
+      const entregado = await repo.findOneByOrFail({ id: ids.betoOnceManana });
+      expect(entregado.estado).toBe('entregado');
+      expect(entregado.entregadoEn).toBeInstanceOf(Date);
+      expect(entregado.entregadoPorId).toEqual(expect.any(Number));
+      await estado({ estado: 'entregado' }).expect(404); // ya no quedan pendientes
+
+      await estado({ estado: 'pendiente' }).expect(204);
+      expect(await repo.findOneByOrFail({ id: ids.betoOnceManana })).toMatchObject({
+        estado: 'pendiente',
+        entregadoEn: null,
+        entregadoPorId: null,
+      });
+      // El pedido cancelado de Ana no se toca.
+      await http()
+        .patch('/api/pedidos/estado')
+        .auth(admin, { type: 'bearer' })
+        .send({ becadoId: (await repo.findOneByOrFail({ id: ids.anaCanceladoManana })).becadoId, fecha: manana, estado: 'entregado' })
+        .expect(404);
+    });
+
     it('al volver a activarlo, el día de Ana vuelve a quedar parcial', async () => {
       await configurar(true).expect(200);
       const res = await http().get('/api/pedidos').query({ anio, mes }).auth(admin, { type: 'bearer' }).expect(200);

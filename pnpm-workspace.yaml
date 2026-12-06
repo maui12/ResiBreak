@@ -1,3 +1,15 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Versiones mínimas de dependencias indirectas con vulnerabilidades conocidas (ver `pnpm audit`).
+# Quitar cada una cuando la dependencia directa ya traiga la versión corregida.
+overrides:
+  body-parser: ^2.4.0 # DoS con cuerpo comprimido (viene de express, usado por @nestjs/platform-express)
+  # Herramientas de Expo (apps/mobile): solo versiones corregidas dentro del mismo major.
+  node-forge: ^1.4.4
+  ws@^7: ^7.5.14
+  ws@^8: ^8.23.1
+  cross-spawn@^7: ^7.1.2
+  # Sin forzar (cambio de major, podría romper Expo): zod 3 -> 4 (@expo/cli) y
+  # decode-uri-component 0.2 -> 0.5 (query-string de expo-router). Se resuelven al actualizar el SDK de Expo.

@@ -42,6 +42,15 @@ export function configurarApp(app: NestExpressApplication, env: NodeJS.ProcessEn
 
   // whitelist + forbidNonWhitelisted: rechaza campos que no estén en el DTO.
   // transform: aplica los @Transform (por ejemplo, normalizar el RUT "12.345.678-5" -> "12345678-5").
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  // exposeUnsetFields: false: los campos que NO llegaron no existen en el DTO (con target ES2023 las
+  // clases los declaran como undefined, y un `{ ...entidad, ...dto }` los pisaba con undefined).
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: { exposeUnsetFields: false },
+    }),
+  );
   app.useGlobalFilters(new QueryFailedFilter());
 }

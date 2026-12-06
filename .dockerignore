@@ -1,0 +1,21 @@
+# Los Dockerfile (apps/api y apps/web) se construyen con la RAÍZ del repositorio como contexto, así
+# que Docker solo lee este archivo (no los .dockerignore de cada app).
+#
+# Lo importante: nunca copiar los node_modules locales. Los de Windows son enlaces que no sirven dentro
+# del contenedor y pisan los que instala la imagen (el build falla con "Cannot find module ...tsc").
+
+**/node_modules
+**/dist
+**/coverage
+**/.expo
+**/web-build
+
+# Configuración local y secretos: las imágenes reciben su configuración por variables de entorno.
+**/.env
+**/.env.*
+!**/.env.example
+render-variables-TEMPORAL.txt
+
+.git
+.claude
+**/*.log

@@ -79,6 +79,13 @@ export class Usuario {
   @Column({ type: 'int', default: 0 })
   intentosFallidos: number;
 
+  /**
+   * Versión de las sesiones. Va dentro del token (campo v) y el guard la compara en cada petición:
+   * al subirla (cambio de contraseña, de rol o desactivación) todos los tokens anteriores dejan de servir.
+   */
+  @Column({ type: 'int', default: 0 })
+  versionToken: number;
+
   @Column({ type: 'timestamptz', nullable: true })
   bloqueadoHasta: Date | null;
 
