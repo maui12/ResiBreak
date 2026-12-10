@@ -9,6 +9,7 @@ import { BecadosModule } from './becados/becados.module.js';
 import { CalendarioModule } from './calendario/calendario.module.js';
 import { ConfiguracionModule } from './configuracion/configuracion.module.js';
 import { CorreoModule } from './correo/correo.module.js';
+import { sslDeBaseDeDatos } from './db-ssl.js';
 import { validarEnv } from './env.validation.js';
 import { HealthController } from './health/health.controller.js';
 import { HospitalesModule } from './hospitales/hospitales.module.js';
@@ -34,6 +35,8 @@ import { TurnosDisponiblesModule } from './turnos-disponibles/turnos-disponibles
         username: c.getOrThrow<string>('DB_USER'),
         password: c.getOrThrow<string>('DB_PASSWORD'),
         database: c.getOrThrow<string>('DB_NAME'),
+        // Bases administradas (DigitalOcean, etc.): DB_SSL=true. Ver db-ssl.ts.
+        ssl: sslDeBaseDeDatos({ DB_SSL: c.get<string>('DB_SSL'), DB_SSL_CA: c.get<string>('DB_SSL_CA') }),
         autoLoadEntities: true,
         // Solo para desarrollo. En producción: DB_SYNC=false (lo exige env.validation.ts) y migraciones.
         synchronize: c.get<string>('DB_SYNC') === 'true',

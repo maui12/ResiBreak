@@ -10,6 +10,9 @@
     "build": "pnpm --filter api --filter web build"
   },
   "license": "UNLICENSED",
+  "engines": {
+    "node": "22.x"
+  },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",

@@ -10,6 +10,7 @@
 import 'reflect-metadata';
 import { fileURLToPath } from 'node:url';
 import { DataSource } from 'typeorm';
+import { sslDeBaseDeDatos } from './db-ssl.js';
 
 const env = process.env;
 
@@ -20,6 +21,7 @@ export default new DataSource({
   username: env.DB_USER,
   password: env.DB_PASSWORD,
   database: env.DB_NAME,
+  ssl: sslDeBaseDeDatos(env),
   // Se ejecuta desde dist/ (código compilado). fileURLToPath: en Windows `.pathname` da "/C:/..." y no encuentra nada.
   entities: [fileURLToPath(new URL('./**/*.entity.js', import.meta.url))],
   migrations: [fileURLToPath(new URL('./migrations/*.js', import.meta.url))],

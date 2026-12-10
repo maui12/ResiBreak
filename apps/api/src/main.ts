@@ -18,5 +18,14 @@ async function bootstrap() {
   const puerto = Number(config.get('PORT') ?? 3000);
   await app.listen(puerto, config.get<string>('HOST') ?? '0.0.0.0');
   Logger.log(`API escuchando en el puerto ${puerto} (prefijo /api)`, 'Bootstrap');
+
+  const intervalo = setInterval(() => {
+      const m = process.memoryUsage();
+      Logger.log(
+        `rss=${(m.rss / 1048576).toFixed(0)}MB heap=${(m.heapUsed / 1048576).toFixed(0)}MB`,
+        'Memoria',
+      );
+    }, 30_000);
+  intervalo.unref();
 }
 await bootstrap();

@@ -27,6 +27,7 @@ export function validarEnv(env: Record<string, unknown>): Record<string, unknown
   // 2. Base de datos
   if (texto('DB_PORT') && !esEnteroEntre(texto('DB_PORT'), 1, 65535)) errores.push('DB_PORT debe ser un puerto válido');
   if (texto('DB_SYNC') && !['true', 'false'].includes(texto('DB_SYNC'))) errores.push('DB_SYNC debe ser "true" o "false"');
+  if (texto('DB_SSL') && !['true', 'false'].includes(texto('DB_SSL'))) errores.push('DB_SSL debe ser "true" o "false"');
   if (texto('DB_MIGRAR') && !['true', 'false'].includes(texto('DB_MIGRAR'))) errores.push('DB_MIGRAR debe ser "true" o "false"');
   if (produccion && texto('DB_SYNC') === 'true') {
     errores.push('DB_SYNC=true está prohibido en producción (puede borrar columnas y datos). Usa migraciones.');
